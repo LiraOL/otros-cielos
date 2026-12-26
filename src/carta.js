@@ -26,12 +26,13 @@
     const pon = (...t) => s.push(...t);
 
     pon(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${limpia(OC.LETRA_CARTA)}" fill="${tinta}">`);
-    pon(`<title>El cielo de ${limpia(cielo.nombre)}</title>`, `<rect width="${W}" height="${H}" fill="${papel}"/>`);
+    const ajeno = cielo.propio ? "" : cielo.nombreMundo, entero = cielo.nombre + (ajeno ? `, ${ajeno}` : "");
+    pon(`<title>El cielo de ${limpia(entero)}</title>`, `<rect width="${W}" height="${H}" fill="${papel}"/>`);
     pon(`<clipPath id="disco"><circle cx="${CX}" cy="${CY}" r="${R}"/></clipPath>`);
 
     // Título
     const largo = cielo.nombre.length, cuerpo = largo > 26 ? 40 : largo > 18 ? 50 : 62;
-    pon(`<text x="${CX}" y="62" text-anchor="middle" font-size="22" opacity=".75">El cielo de</text>`);
+    pon(`<text x="${CX}" y="62" text-anchor="middle" font-size="22" opacity=".75">${ajeno ? `En el mundo de ${limpia(ajeno)}, el cielo de` : "El cielo de"}</text>`);
     pon(`<text x="${CX}" y="${66 + cuerpo}" text-anchor="middle" font-size="${cuerpo}" font-style="italic" fill="${vivo}">${limpia(cielo.nombre)}</text>`);
 
     // Franja blanca: dos anillos, el de dentro más denso

@@ -1,7 +1,7 @@
 // node --test pruebas/
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
-const OC = require("./carga.js"), A = OC.astro, { G, TAU } = A;
+const OC = require("./carga.js"), { leyenda } = require("./verdades.js"), A = OC.astro;
 
 let n = 7;
 const r = () => { n = Math.imul(n, 48271) % 2147483647; return Math.abs(n) / 2147483647; };
@@ -41,29 +41,9 @@ test("las figuras se dibujan sin cruces y sin compartir estrellas", () => {
 });
 
 /** Alturas del centro de una figura, o de una estrella, a lo largo de una vuelta entera del cielo. */
-const alturas = (c, v) => Array.from({ length: 720 }, (_, i) => A.altura(A.aplica(A.aHorizonte(i / 720 * TAU, c.latitud), v)) / G);
-
 test("lo que cuentan las leyendas pasa de verdad", () => {
   const vistos = {};
-  cada((f, c, donde) => {
-    vistos[f.hecho] = (vistos[f.hecho] ?? 0) + 1;
-    const h = alturas(c, f.centro), o = f.otra == null ? null : alturas(c, c.figuras[f.otra].centro), max = Math.max(...h);
-    const salida = x => x.findIndex((a, i) => a <= 0 && x[(i + 1) % 720] > 0);
-    switch (f.hecho) {
-      case "nunca": assert.ok(!h.some((a, i) => a > 0 && o[i] > 0), donde); break;
-      case "siempre": for (const e of f.estrellas) assert.ok(Math.min(...alturas(c, e.v)) > 0, donde); break;
-      case "sigue": { const t = ((salida(h) - salida(o) + 720) % 720) / 30; assert.ok(t > 0.6 && t < 3.2, `${donde}: ${t} h`); break; }
-      case "baja": assert.ok(max > 0 && max < 28, donde); break;
-      case "cenit": assert.ok(max > 82, donde); break;
-      case "polar": assert.ok(f.estrellas.some(e => A.dec(e.v) > 89 * G), donde); break;
-      case "brilla": assert.ok(c.estrellas.every(e => e.m >= f.clara.m || Math.max(...alturas(c, e.v)) < 8), donde); break;
-      case "debil": assert.ok(f.estrellas.every(e => e.m > 3), donde); break;
-      case "vecina": assert.ok(A.angulo(f.centro, c.figuras[f.otra].centro) < 25 * G, donde); break;
-      case "sola": assert.ok(c.figuras.every(x => x === f || A.angulo(f.centro, x.centro) > 30 * G), donde); break;
-    }
-    // La mejor noche la pone en lo más alto a medianoche.
-    if (!f.hechos.siempre) assert.ok(Math.abs(A.altura(A.aplica(A.aHorizonte(A.tiempoSideral(OC.mejorNoche(f), 24), c.latitud), f.centro)) / G - max) < 0.5, donde);
-  });
+  cada((f, c, donde) => { vistos[f.hecho] = (vistos[f.hecho] ?? 0) + 1; leyenda(f, c, donde); });
   for (const hecho of Object.keys(OC.EXPLICA)) assert.ok(vistos[hecho] > 0, `no ha salido ninguna de «${hecho}»`);
 });
 

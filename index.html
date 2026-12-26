@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Otros cielos</title>
-<meta name="description" content="Escribe el nombre de un lugar, real o inventado, y mira su cielo.">
+<meta name="description" content="Escribe el nombre de un lugar, real o inventado, y mira su cielo. Debajo hay un mundo, con su mapa, su almanaque y un libro.">
 <meta name="theme-color" content="#050914">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1830'/%3E%3Cpath d='M6 23 13 10l8 5 5-8' fill='none' stroke='%23dde6f3' stroke-opacity='.6'/%3E%3Cg fill='%23f4c877'%3E%3Ccircle cx='6' cy='23' r='2'/%3E%3Ccircle cx='13' cy='10' r='3'/%3E%3Ccircle cx='21' cy='15' r='1.7'/%3E%3Ccircle cx='26' cy='7' r='2.2'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="estilo.css">
@@ -15,15 +15,18 @@
 
 <header>
   <label for="nombre">El cielo de</label>
-  <input id="nombre" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  <input id="nombre" type="text" maxlength="80" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  <p id="linea-mundo" hidden><label for="mundo">en el mundo de</label> <input id="mundo" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></p>
   <p id="resumen" aria-live="polite"></p>
+  <button type="button" id="otro">Otro sitio</button>
 </header>
 
 <nav aria-label="Ver">
-  <button type="button" id="otro">Otro sitio</button>
+  <button type="button" id="abre-mapa">Mapa</button>
   <button type="button" id="abre-cuaderno" aria-expanded="false" aria-controls="cuaderno">Leyendas</button>
+  <button type="button" id="abre-almanaque">Almanaque</button>
+  <button type="button" id="abre-libro">Libro</button>
   <button type="button" id="abre-carta">Carta</button>
-  <button type="button" id="dibujos" aria-pressed="true">Dibujos</button>
 </nav>
 
 <aside id="ficha" aria-live="polite" hidden>
@@ -32,6 +35,7 @@
   <p class="leyenda"></p>
   <p class="aviso"></p>
   <p class="explica"></p>
+  <details id="otras"><summary>Lo que ven otras gentes</summary><ul></ul></details>
   <div class="pasa"><button type="button" id="antes">Anterior</button><button type="button" id="despues">Siguiente</button></div>
 </aside>
 
@@ -42,22 +46,66 @@
   <ol></ol>
 </section>
 
+<section id="cuento" aria-label="La noche contada" hidden>
+  <p class="hora"></p>
+  <p class="texto" aria-live="polite"></p>
+  <div><button type="button" id="calla">Pausa</button><button type="button" id="sigue">Siguiente</button><button type="button" id="acaba">Acabar</button></div>
+</section>
+
 <footer>
-  <button type="button" id="corre" aria-pressed="false">Dejar pasar la noche</button>
+  <div id="mandos">
+    <button type="button" id="corre" aria-pressed="false"><span class="ancho">Dejar pasar</span><span class="estrecho">Pasar</span> la noche</button>
+    <button type="button" id="cuenta">Contar la noche</button>
+    <button type="button" id="sonido" aria-pressed="false">Sonido</button>
+    <button type="button" id="dibujos" aria-pressed="true">Dibujos</button>
+  </div>
   <label class="tiempo"><span>Hora <output id="dice-hora"></output></span>
     <input id="hora" type="range" min="19" max="29" step="0.0834"></label>
   <label class="tiempo"><span><output id="dice-noche"></output></span>
     <input id="noche" type="range" min="0" step="1"></label>
 </footer>
 
-<dialog id="hoja" aria-label="Carta estelar">
-  <div id="papel"></div>
+<dialog id="hoja-carta" class="hoja" aria-label="Carta estelar">
+  <div class="papel"></div>
   <div class="acciones">
-    <button type="button" id="tono" aria-pressed="false">Fondo oscuro</button>
-    <button type="button" id="baja-png">Descargar imagen</button>
-    <button type="button" id="baja-svg">Descargar SVG</button>
-    <button type="button" id="imprime">Imprimir con las leyendas</button>
-    <button type="button" id="cierra-carta">Cerrar</button>
+    <button type="button" class="tono" aria-pressed="false">Fondo oscuro</button>
+    <button type="button" class="baja-png">Descargar imagen</button>
+    <button type="button" class="baja-svg">Descargar SVG</button>
+    <button type="button" class="imprime">Imprimir con las leyendas</button>
+    <button type="button" class="fuera">Cerrar</button>
+  </div>
+</dialog>
+
+<dialog id="hoja-mapa" class="hoja" aria-label="Mapa del mundo">
+  <div class="papel"></div>
+  <div class="acciones">
+    <div id="destino" aria-live="polite"><h2></h2><p></p><button type="button" id="viaja">Ver su cielo</button></div>
+    <form id="funda"><label for="pueblo">Buscar un pueblo, o poner uno nuevo</label><input id="pueblo" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"></form>
+    <button type="button" class="entero">Ver el mapa entero</button>
+    <button type="button" class="tono" aria-pressed="true">Fondo oscuro</button>
+    <button type="button" class="baja-png">Descargar imagen</button>
+    <button type="button" class="baja-svg">Descargar SVG</button>
+    <button type="button" class="imprime">Imprimir</button>
+    <button type="button" class="fuera">Cerrar</button>
+  </div>
+</dialog>
+
+<dialog id="hoja-almanaque" class="hoja lee" aria-label="Almanaque">
+  <div class="papel" tabindex="0"></div>
+  <div class="acciones">
+    <button type="button" id="año-antes">Año anterior</button>
+    <button type="button" id="año-despues">Año siguiente</button>
+    <button type="button" class="imprime">Imprimir</button>
+    <button type="button" class="fuera">Cerrar</button>
+  </div>
+</dialog>
+
+<dialog id="hoja-libro" class="hoja lee" aria-label="Libro de viaje">
+  <div class="papel" tabindex="0"></div>
+  <div class="acciones">
+    <button type="button" id="baja-libro">Descargar</button>
+    <button type="button" class="imprime">Imprimir</button>
+    <button type="button" class="fuera">Cerrar</button>
   </div>
 </dialog>
 
@@ -69,9 +117,20 @@
 <script src="src/lengua.js"></script>
 <script src="src/formas.js"></script>
 <script src="src/leyendas.js"></script>
+<script src="src/errantes.js"></script>
+<script src="src/tierra.js"></script>
+<script src="src/mundo.js"></script>
 <script src="src/cielo.js"></script>
-<script src="src/vista.js"></script>
+<script src="src/horizonte.js"></script>
 <script src="src/carta.js"></script>
+<script src="src/mapa.js"></script>
+<script src="src/almanaque.js"></script>
+<script src="src/libro.js"></script>
+<script src="src/encuaderna.js"></script>
+<script src="src/sonido.js"></script>
+<script src="src/noche.js"></script>
+<script src="src/vista.js"></script>
 <script src="src/app.js"></script>
+<script src="src/hojas.js"></script>
 </body>
 </html>

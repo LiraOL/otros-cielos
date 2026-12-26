@@ -1,61 +1,76 @@
-// La página: el nombre, los botones y el tiempo.
+// La página: el nombre, los botones, el tiempo y la noche contada. Las hojas (mapa, almanaque,
+// libro y carta) están en hojas.js.
 (function (OC) {
   "use strict";
-  const $ = id => document.getElementById(id), INICIO = "Vadohondo";
-  const campo = $("nombre"), ficha = $("ficha"), cuaderno = $("cuaderno"), hoja = $("hoja");
-  let cielo = null, oscura = false;
+  const $ = id => document.getElementById(id), { G } = OC.astro, INICIO = "Vadohondo";
+  const campo = $("nombre"), campoMundo = $("mundo"), ficha = $("ficha"), cuaderno = $("cuaderno");
+  let cielo = null;
 
-  const vista = new OC.Vista($("cielo"), { toca, tiempo: diTiempo });
+  const vista = new OC.Vista($("cielo"), { toca, tiempo: diTiempo }), sonido = new OC.Sonido(vista);
   // Los nombres del cielo no se escriben debajo del título ni de los botones.
   let cajas = [];
-  const mide = () => { cajas = [campo, $("resumen"), document.querySelector("nav")].map(e => e.getBoundingClientRect()); };
-  vista.tapado = (x, y) => cajas.some(c => x > c.left - 40 && x < c.right + 40 && y > c.top - 20 && y < c.bottom + 4);
+  const mide = () => { cajas = [campo, $("linea-mundo"), $("resumen"), $("otro"), document.querySelector("nav"), document.querySelector("body > footer")].map(e => e.getBoundingClientRect()).filter(c => c.width); };
+  vista.tapado = (x, y) => !cuento && cajas.some(c => x > c.left - 40 && x < c.right + 40 && y > c.top - 20 && y < c.bottom + 4);
   addEventListener("resize", mide);
 
   /* ---- Un nombre, un cielo ---- */
 
-  function pon(nombre, { escribe = true, animado = true } = {}) {
-    const limpio = nombre.replace(/\s+/g, " ").trim().slice(0, 40);
-    if (!limpio) return;
-    if (escribe) { campo.value = limpio; ajusta(); }
-    if (cielo?.nombre === limpio) return;
-    const otro = OC.normaliza(limpio) !== cielo?.clave;
-    cielo = OC.genera(limpio);
-    const p = OC.PALETAS[cielo.paleta], raiz = document.documentElement.style;
-    for (const c of ["suelo", "tinta", "acento", "lejos"]) raiz.setProperty(`--${c}`, p[c]);
-    document.querySelector("meta[name=theme-color]").content = p.alto;
-    document.title = `El cielo de ${limpio}`;
-    $("resumen").textContent = OC.resumen(cielo);
-    ficha.hidden = true;
-    const primera = !vista.cielo;
-    vista.pon(cielo, animado && otro);
-    if (primera) { const m = vista.mejorVista(); vista.año = m.año; vista.hora = m.hora; vista.mira(m.az, m.alt); } else if (otro) coloca(escribe ? 0 : 1400);
-    $("noche").max = cielo.noches - 1;
-    llena(); diTiempo(); mide();
+  const nombreEntero = () => (cielo.propio ? cielo.nombre : `${cielo.nombre}, ${cielo.nombreMundo}`);
+  function pon(texto, { escribe = true, animado = true, queda = false } = {}) {
+    const p = OC.parte(texto.slice(0, 90)), sitio = p.sitio.slice(0, 40).trim(), mundo = p.mundo.slice(0, 40).trim();
+    if (!sitio) return false;
+    const pide = p.propio ? sitio : `${sitio}, ${mundo}`;
+    if (!cielo || nombreEntero() !== pide) {
+      const antes = cielo;
+      cielo = OC.genera(pide);
+      const otro = cielo.clave !== antes?.clave, mismoMundo = antes?.claveMundo === cielo.claveMundo;
+      const c = OC.PALETAS[cielo.paleta], raiz = document.documentElement.style;
+      for (const k of ["suelo", "tinta", "acento", "lejos"]) raiz.setProperty(`--${k}`, c[k]);
+      document.querySelector("meta[name=theme-color]").content = c.alto;
+      document.title = `El cielo de ${pide}`;
+      $("resumen").textContent = OC.resumen(cielo);
+      ficha.hidden = true;
+      vista.pon(cielo, animado && otro);
+      if (!mismoMundo) vista.ciclo = 0;
+      if (!antes) { const m = vista.mejorVista(); vista.año = m.año; vista.hora = m.hora; vista.mira(m.az, m.alt); } else if (otro && !mismoMundo && !queda) coloca(escribe ? 0 : 1400);
+      sonido.pon(cielo);
+      $("noche").max = cielo.noches - 1;
+      llena(); diTiempo();
+    }
+    if (escribe) { campo.value = cielo.nombre; ajusta(campo); }
+    campoMundo.value = cielo.nombreMundo; $("linea-mundo").hidden = cielo.propio;
+    if (!cielo.propio) ajusta(campoMundo);
+    mide();
+    return true;
   }
 
   /** Se gira hacia lo mejor del cielo nuevo. Mientras alguien escribe, espera a que acabe. */
   let giro;
-  function coloca(ms) { clearTimeout(giro); giro = setTimeout(() => { if (vista.elegida == null) vista.ve({ ...vista.mejorVista(), fov: vista.fov }, 1800); }, ms); }
+  function coloca(ms) { clearTimeout(giro); giro = setTimeout(() => { if (vista.elegida == null && !cuento) vista.ve({ ...vista.mejorVista(), fov: vista.fov }, 1800); }, ms); }
 
-  const enlaza = (modo = "replaceState") => { const h = `#${encodeURIComponent(cielo.nombre)}`; if (location.hash !== h) history[modo](null, "", h); };
+  const enlaza = (modo = "replaceState") => { if (pedido() !== nombreEntero()) history[modo](null, "", `#${encodeURIComponent(nombreEntero()).replace(/%2C/g, ",")}`); };
   const pedido = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } };
 
+  /** Lo escrito arriba: dentro de un mundo, un nombre sin coma es otro sitio de ese mundo. */
+  const escrito = () => { const s = campo.value.trim(), m = campoMundo.value.trim(); return s.includes(",") || $("linea-mundo").hidden || !m ? s : `${s}, ${m}`; };
   let espera;
   campo.addEventListener("input", () => {
-    ajusta(); clearTimeout(espera);
-    espera = setTimeout(() => { if (campo.value.trim()) { pon(campo.value, { escribe: false }); enlaza(); } }, 320);
+    ajusta(campo); clearTimeout(espera);
+    if (campo.value.includes(",")) return;             // a medio escribir, «Sitio, M» no es ningún mundo
+    espera = setTimeout(() => { if (campo.value.trim()) { pon(escrito(), { escribe: false }); enlaza(); } }, 320);
   });
-  campo.addEventListener("keydown", e => { if (e.key === "Enter") campo.blur(); });
-  campo.addEventListener("blur", () => { if (!campo.value.trim()) { campo.value = cielo.nombre; ajusta(); } });
-  addEventListener("hashchange", () => pon(pedido() || INICIO));
+  campoMundo.addEventListener("input", () => ajusta(campoMundo));
+  for (const c of [campo, campoMundo]) c.addEventListener("keydown", e => { if (e.key === "Enter") c.blur(); });
+  campo.addEventListener("blur", () => { clearTimeout(espera); if (campo.value.trim()) { pon(escrito()); enlaza(); } else { campo.value = cielo.nombre; ajusta(campo); } });
+  campoMundo.addEventListener("blur", () => { const m = campoMundo.value.replace(/,/g, " ").trim(); pon(m ? `${cielo.nombre}, ${m}` : cielo.nombre); enlaza(); });
+  addEventListener("hashchange", () => { calla(); pon(pedido() || INICIO); });
 
   /** El campo mide lo que mide el nombre, también donde no existe field-sizing. */
   const regla = document.createElement("canvas").getContext("2d");
-  function ajusta() {
-    if (CSS.supports("field-sizing", "content")) { campo.style.width = "auto"; return; }
-    const s = getComputedStyle(campo); regla.font = `${s.fontStyle} ${s.fontSize} ${s.fontFamily}`;
-    campo.style.width = `${Math.ceil(regla.measureText(campo.value || " ").width + 14)}px`;
+  function ajusta(c) {
+    if (CSS.supports("field-sizing", "content")) { c.style.width = "auto"; return; }
+    const s = getComputedStyle(c); regla.font = `${s.fontStyle} ${s.fontSize} ${s.fontFamily}`;
+    c.style.width = `${Math.ceil(regla.measureText(c.value || " ").width + 14)}px`;
   }
 
   $("otro").addEventListener("click", () => {
@@ -63,33 +78,70 @@
     pon(n); enlaza("pushState");
   });
 
-  /* ---- Una figura ---- */
+  /** Ir a otro sitio del mismo mundo: las estrellas se quedan y el polo sube o baja. */
+  function viaja(lugar, mundo) { pon(lugar.clave === mundo.clave ? mundo.nombre : `${lugar.nombre}, ${mundo.nombre}`); enlaza("pushState"); }
 
+  /** Una noche concreta. */
+  function aNoche(ciclo, noche, hora = 23, mira = null) {
+    vista.corre = false; suelta();
+    vista.ve({ ciclo, año: noche / cielo.noches, hora: Math.max(19, Math.min(29, hora)), ...(mira ?? {}) }, 1800);
+  }
+
+  /* ---- Una figura, o cualquier otra luz ---- */
+
+  function ficha_(titulo, leyenda, { aviso = "", explica = "", figura = false } = {}) {
+    ficha.querySelector("h2").textContent = titulo;
+    ficha.querySelector(".leyenda").textContent = leyenda;
+    ficha.querySelector(".aviso").textContent = aviso;
+    ficha.querySelector(".explica").textContent = explica;
+    ficha.querySelector(".pasa").hidden = $("otras").hidden = !figura;
+    $("otras").open = false; ficha.scrollTop = 0;
+    ficha.hidden = !cuaderno.hidden;
+  }
   function elige(i) {
     const f = cielo.figuras[i];
-    ficha.querySelector("h2").textContent = f.nombre.El;
-    ficha.querySelector(".leyenda").textContent = f.leyenda;
-    ficha.querySelector(".aviso").textContent = f.aviso ?? "";
-    ficha.querySelector(".explica").textContent = f.explica;
-    ficha.querySelector(".pasa").hidden = false;
-    ficha.hidden = !cuaderno.hidden;
+    ficha_(f.nombre.El, f.leyenda, { aviso: f.aviso ?? "", explica: f.explica, figura: true });
     vista.dibujos = true; $("dibujos").setAttribute("aria-pressed", "true");
     vista.enseña(i);
-    marca();
+    marca(); sonido.figura(f);
   }
   function suelta() { ficha.hidden = true; vista.elegida = null; vista.sucio = true; marca(); }
   function marca() { cuaderno.querySelectorAll("li button").forEach((b, i) => b.setAttribute("aria-current", String(i === vista.elegida))); }
 
-  function toca(i, luz) {
-    if (luz) {
-      suelta();
-      ficha.querySelector("h2").textContent = "Una luz";
-      ficha.querySelector(".leyenda").textContent = `Alguien sigue despierto en ${cielo.nombre}. No sale en la carta, pero ahí está todas las noches.`;
-      ficha.querySelector(".aviso").textContent = ficha.querySelector(".explica").textContent = "";
-      ficha.querySelector(".pasa").hidden = true;
-      ficha.hidden = !cuaderno.hidden;
-    } else if (i == null) suelta(); else elige(i);
+  function toca(i, luz, astro) {
+    if (cuento) return;
+    if (astro) { suelta(); diAstro(astro); }
+    else if (luz) { suelta(); ficha_("Una luz", `Alguien sigue despierto en ${cielo.nombre}. No sale en la carta, pero ahí está todas las noches.`); }
+    else if (i == null) suelta(); else elige(i);
   }
+  function diAstro({ tipo, a }) {
+    const N = cielo.noches, noches = n => `${n} noches`;
+    if (tipo === "luna") {
+      const u = OC.luna(cielo, a, vista.t, vista.hora), llena = u.llena > 0.97 ? "Esta noche está llena" : u.llena < 0.03 ? "Esta noche es nueva" : `Esta noche está ${u.crece ? "creciendo" : "menguando"}`;
+      let faltan = 0; for (let n = 1; n < 80 && !faltan; n++) { const k = d => OC.luna(cielo, a, vista.t + d / N, 24).llena; if (k(n) > 0.9 && k(n) >= k(n - 1) && k(n) >= k(n + 1)) faltan = n; }
+      ficha_(a.nombre, `Da la vuelta entera en ${noches(Math.round(a.periodo))}. ${llena}.`, { explica: faltan ? `Llena otra vez en ${noches(faltan)}.` : "" });
+    } else if (tipo === "errante") {
+      const l = d => OC.errante(a, vista.t + d / N).lon, atras = OC.astro.giro(l(1) - l(-1)) < 0, años = a.periodo;
+      ficha_(a.nombre, "Es un errante: no titila, y cada noche está un poco más allá entre las estrellas.", { explica: `Tarda ${años < 0.95 ? `${Math.round(años * N)} noches` : años < 1.5 ? "algo más de un año" : `${Math.round(años)} años`} en dar la vuelta.${atras ? " Estas semanas va hacia atrás: es el mundo quien lo adelanta." : ""}` });
+    } else ficha_(a.nombre, `El cometa. Vuelve cada ${Math.round(a.periodo)} años y se queda unas semanas.`, { explica: "La cola no señala de dónde viene, sino dónde está el sol: siempre apunta al lado contrario." });
+  }
+
+  // Lo que otras gentes ven en las mismas estrellas. Hay que hacer sus cielos, así que solo si se pide.
+  $("otras").addEventListener("toggle", () => {
+    if (!$("otras").open || vista.elegida == null) return;
+    const mundo = OC.mundo(cielo.nombreMundo), f = cielo.figuras[vista.elegida], lista = $("otras").querySelector("ul");
+    lista.replaceChildren(...mundo.otrasMiradas(cielo, f).map(({ gente, figuras }) => {
+      const li = document.createElement("li"), mejor = figuras.filter(x => x.comunes > 1)[0];
+      if (!mejor) { li.textContent = `Los ${gente.nombre}: nada, estrellas sueltas.`; return li; }
+      const b = document.createElement("button"), capital = mundo.lugares[gente.capital];
+      b.type = "button"; b.textContent = `Los ${gente.nombre}: ${mejor.f.nombre.el}`; b.title = `Ir a ${capital.nombre}`;
+      b.addEventListener("click", () => { viaja(capital, mundo); elige(mejor.f.i); });
+      li.append(b, ` ${mejor.comunes} de ${f.estrellas.length} estrellas`);
+      return li;
+    }));
+    lista.scrollIntoView({ block: "nearest" });
+  });
+
   const pasa = d => elige(((vista.elegida ?? 0) + d + cielo.figuras.length) % cielo.figuras.length);
   $("antes").addEventListener("click", () => pasa(-1));
   $("despues").addEventListener("click", () => pasa(1));
@@ -130,21 +182,26 @@
     vista.sucio = true;
   });
   addEventListener("keydown", e => {
-    if (e.key !== "Escape" || hoja.open) return;
-    if (!cuaderno.hidden) abre(false); else if (!ficha.hidden) suelta();
-  });
+    if (document.querySelector("dialog[open]")) return;
+    if (cuento) {
+      if (e.key === "Escape") calla(); else if (e.key === "ArrowRight") sigue(); else if (e.key === " " && e.target.tagName !== "BUTTON") pausa(); else return;
+      e.preventDefault(); return;
+    }
+    if (e.key === "Escape") { if (!cuaderno.hidden) abre(false); else if (!ficha.hidden) suelta(); }
+  }, true);
 
   /* ---- El tiempo ---- */
 
   function diTiempo() {
-    const m = Math.round(vista.hora * 60 / 5) * 5, noche = Math.round(vista.año * cielo.noches) % cielo.noches;
-    $("dice-hora").textContent = `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
-    $("dice-noche").textContent = `Noche ${noche + 1} de ${cielo.noches}, ${OC.estacion(vista.año).nombre}`;
+    const noche = Math.round(vista.año * cielo.noches) % cielo.noches;
+    $("dice-hora").textContent = OC.hora(vista.hora);
+    $("dice-noche").textContent = `${OC.fecha(cielo, noche)}, año ${cielo.añoCero + vista.ciclo}`;
     if (document.activeElement !== $("hora") || vista.viaje || vista.corre) $("hora").value = vista.hora;
     if (document.activeElement !== $("noche") || vista.viaje) $("noche").value = noche;
     $("hora").setAttribute("aria-valuetext", $("dice-hora").textContent);
-    $("noche").setAttribute("aria-valuetext", $("dice-noche").textContent);
+    $("noche").setAttribute("aria-valuetext", `${$("dice-noche").textContent}, ${OC.estacion(vista.año).nombre}`);
     $("corre").setAttribute("aria-pressed", String(!!vista.corre));
+    if (cuento) $("cuento").querySelector(".hora").textContent = OC.hora(vista.hora);
   }
   $("hora").addEventListener("input", e => { vista.viaje = null; vista.corre = false; vista.hora = +e.target.value; vista.sucio = true; diTiempo(); });
   $("noche").addEventListener("input", e => { vista.viaje = null; vista.año = +e.target.value / cielo.noches; vista.sucio = true; diTiempo(); });
@@ -154,35 +211,54 @@
     vista.sucio = true; diTiempo();
   });
 
-  /* ---- La carta ---- */
+  $("sonido").hidden = !sonido.puede;
+  $("sonido").addEventListener("click", e => { if (sonido.vivo) sonido.apaga(); else sonido.enciende(); e.currentTarget.setAttribute("aria-pressed", String(sonido.vivo)); });
 
-  const dibuja = () => { $("papel").innerHTML = OC.carta(cielo, { oscura }); $("tono").setAttribute("aria-pressed", String(oscura)); };
-  $("abre-carta").addEventListener("click", () => { dibuja(); hoja.showModal(); });
-  $("cierra-carta").addEventListener("click", () => hoja.close());
-  $("tono").addEventListener("click", () => { oscura = !oscura; dibuja(); });
+  /* ---- La noche contada ---- */
 
-  function baja(blob, extension) {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `El cielo de ${cielo.nombre.replace(/[\\/:*?"<>|]/g, "-")}.${extension}`;
-    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  let cuento = null;
+  function empieza() {
+    const noche = Math.round(vista.año * cielo.noches) % cielo.noches;
+    abre(false); suelta(); vista.corre = false;
+    cuento = { pasos: OC.noche(cielo, vista.ciclo, noche), i: -1, año: noche / cielo.noches, antes: { fov: vista.fov, dibujos: vista.dibujos }, quieto: false };
+    vista.dibujos = true;
+    document.body.classList.add("contando"); $("cuento").hidden = false; $("calla").textContent = "Pausa";
+    sigue(); $("sigue").focus({ preventScroll: true });
   }
-  const enSvg = () => new Blob([OC.carta(cielo, { oscura })], { type: "image/svg+xml" });
-  $("baja-svg").addEventListener("click", () => baja(enSvg(), "svg"));
-  $("baja-png").addEventListener("click", () => {
-    const img = new Image(), url = URL.createObjectURL(enSvg());
-    img.onload = () => {
-      const c = document.createElement("canvas"); c.width = 2500; c.height = Math.round(2500 * img.height / img.width);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      c.toBlob(b => baja(b, "png"));
-    };
-    img.src = url;
-  });
-  $("imprime").addEventListener("click", () => {
-    const lista = document.createElement("ol");
-    lista.append(...cielo.figuras.map(f => entrada(f, "li")));
-    $("imprenta").innerHTML = OC.carta(cielo);
-    $("imprenta").append(lista);
-    print();
-  });
+  function sigue() {
+    if (!cuento) return;
+    clearTimeout(cuento.reloj); clearTimeout(cuento.entra);
+    const p = cuento.pasos[++cuento.i]; if (!p) return calla();
+    const primero = cuento.i === 0, ms = primero ? 1600 : 3600, texto = $("cuento").querySelector(".texto");
+    // La frase queda abajo, así que se mira un poco por debajo de lo que se cuenta.
+    vista.ve({ hora: p.hora, az: p.az, alt: Math.max(15 * G, p.alt - 7 * G), fov: Math.min(cuento.antes.fov, 78 * G), ...(primero ? { año: cuento.año } : {}) }, ms);
+    vista.elegida = null; texto.classList.remove("se-ve");
+    cuento.entra = setTimeout(() => {
+      cuento.entra = null;
+      texto.textContent = p.texto; texto.classList.add("se-ve");
+      vista.elegida = p.figura ?? null; vista.sucio = true;
+      if (p.figura != null) sonido.figura(cielo.figuras[p.figura]);
+      cuento.lee = p.lee; cuento.desde = performance.now(); if (!cuento.quieto) cuento.reloj = setTimeout(sigue, p.lee);
+    }, primero ? 500 : 1700);
+    $("sigue").hidden = cuento.i === cuento.pasos.length - 1;
+  }
+  function pausa() {
+    cuento.quieto = !cuento.quieto; $("calla").textContent = cuento.quieto ? "Seguir" : "Pausa";
+    clearTimeout(cuento.reloj); if (!cuento.quieto && !cuento.entra) cuento.reloj = setTimeout(sigue, 900);
+  }
+  function calla() {
+    if (!cuento) return;
+    clearTimeout(cuento.reloj); clearTimeout(cuento.entra);
+    const { antes } = cuento; cuento = null;
+    vista.elegida = null; vista.dibujos = antes.dibujos; vista.ve({ fov: antes.fov, hora: Math.min(vista.hora, 28.2) }, 1200);
+    document.body.classList.remove("contando"); $("cuento").hidden = true; $("cuento").querySelector(".texto").classList.remove("se-ve");
+    diTiempo(); $("cuenta").focus({ preventScroll: true });
+  }
+  $("cuenta").addEventListener("click", empieza);
+  $("calla").addEventListener("click", pausa);
+  $("sigue").addEventListener("click", sigue);
+  $("acaba").addEventListener("click", calla);
 
-  pon(pedido() || INICIO, { animado: false });
+  OC.pagina = { vista, sonido, get cielo() { return cielo; }, get mundo() { return OC.mundo(cielo.nombreMundo); }, viaja, aNoche, elige, entrada, nodo, enlaza };
+  if (!pon(pedido() || INICIO, { animado: false })) pon(INICIO, { animado: false });
 })(globalThis.OC ??= {});

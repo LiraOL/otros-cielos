@@ -26,83 +26,7 @@
     return c;
   }
 
-  /* ---- El horizonte ---- */
-
-  const PASOS = 2880;            // uno cada octavo de grado
-  /** Una sierra: puntos al azar que se parten por la mitad una y otra vez, cada vez con menos desvío. */
-  function sierra(dado, picos) {
-    let h = Array.from({ length: picos }, (_, i) => (i % 2 ? dado.entre(0.45, 1) : dado.entre(0, 0.5)));
-    for (let desvio = 0.17; h.length < PASOS; desvio *= 0.56) h = h.flatMap((a, i) => [a, (a + h[(i + 1) % h.length]) / 2 + dado.entre(-desvio, desvio)]);
-    return a => { const t = a / TAU * h.length, i = Math.floor(t); return h[i % h.length] + (h[(i + 1) % h.length] - h[i % h.length]) * (t - i); };
-  }
-
-  /** Siluetas del horizonte, de la más lejana a la más cercana, y la luz que queda encendida. */
-  function tierra(cielo) {
-    const dado = OC.azar(cielo.clave, "horizonte"), capas = [], x = i => i / PASOS * TAU;
-    const capa = (tono, f) => { const h = new Float32Array(PASOS); for (let i = 0; i < PASOS; i++) h[i] = f(x(i), i) * G; capas.push({ tono, h }); return h; };
-    const r = (a, b, s) => OC.ruido(dado, a, b, s);
-    let cercana;
-    switch (cielo.pueblo) {
-      case "mar": {
-        const islas = r(3, 40, 0.9), roca = r(20, 160, 0.8), cabo = dado.entre(0, TAU), largo = dado.entre(0.35, 0.6);
-        capa(0.35, a => Math.max(-0.2, islas(a) * 4.2 - 1.9));
-        cielo.agua = true;
-        const alto = a => { const t = 1 - Math.abs(A.giro(a - cabo)) / largo; return t > 0 ? t ** 0.7 * 4.4 + Math.min(1, t * 6) * roca(a) * 0.4 : 0; };
-        capa(1, alto);
-        return { capas, cabo: { desde: cabo - largo, hasta: cabo + largo }, luz: { a: cabo, h: alto(cabo) + 1.8, faro: true, base: alto(cabo) * G } };
-      }
-      case "montaña": {
-        const s1 = sierra(dado, 26), s2 = sierra(dado, 34), s3 = sierra(dado, 22), m = r(1, 3, 0.6);
-        capa(-0.35, a => 3 + 11 * s1(a) * (0.75 + 0.25 * m(a)));
-        capa(0.45, a => 1.5 + 7 * s2(a) * (0.8 - 0.2 * m(a)));
-        cercana = capa(1, a => 0.8 + 2.6 * s3(a));
-        break;
-      }
-      case "desierto": {
-        const n1 = r(3, 9, 0.8), n2 = r(4, 11, 0.9), d = (n, a) => Math.abs(n(a)) ** 1.3;
-        capa(0.25, a => 1 + 5.5 * d(n1, a));
-        cercana = capa(1, a => 0.4 + 4 * d(n2, a));
-        break;
-      }
-      case "bosque": {
-        const n1 = r(3, 24, 0.8), n2 = r(3, 16, 0.7);
-        capa(0.2, a => 5 + 3 * n1(a));
-        const copas = (paso, alto) => { const pinos = []; for (let i = 0; i < PASOS; i += paso * dado.entre(0.5, 1.5)) pinos.push([i, dado.entre(0.5, 1) * alto]); return pinos; };
-        const pinar = (tono, base, onda, paso, alto) => {
-          const h = capa(tono, a => base + onda * n2(a + tono));
-          const dibujo = Float32Array.from(h);
-          for (const [i, al] of copas(paso, alto)) for (let j = -Math.ceil(al * 3); j <= al * 3; j++) {
-            const k = (Math.round(i) + j + PASOS) % PASOS, t = 1 - Math.abs(j) / (al * 3);
-            dibujo[k] = Math.max(dibujo[k], h[k] + al * G * (t + (t > 0.05 && t < 0.95 && Math.abs(j) % 3 === 0 ? 0.07 : 0)));
-          }
-          h.set(dibujo);
-          return h;
-        };
-        pinar(0.55, 2.6, 1, 9, 2.6);
-        cercana = pinar(1, 0.5, 0.8, 13, 3.8);
-        break;
-      }
-      case "hielo": {
-        const bloques = (n, alto, base) => { const b = Array.from({ length: n }, () => [dado.entre(0, TAU), dado.entre(0.03, 0.14), dado.entre(0.3, 1) * alto, dado.entre(-0.7, 0.7)]);
-          return a => b.reduce((h, [c, w, al, l]) => { const t = A.giro(a - c) / w; return Math.abs(t) < 1 ? Math.max(h, al * Math.min(1, (1 - Math.abs(t)) * 2.6) * (1 + l * t * 0.5)) : h; }, base); };
-        capa(-0.55, bloques(22, 6, 0.9)); capa(-0.15, bloques(20, 3, 0.45));
-        cercana = capa(1, bloques(12, 1.6, 0.15));
-        break;
-      }
-      default: {
-        const n1 = r(2, 12, 0.9), n2 = r(2, 9, 0.9), hierba = r(500, 640, 0.1);
-        capa(0.25, a => 1.6 + 1.4 * n1(a));
-        const h = capa(1, a => 0.6 + 0.9 * n2(a) + 0.12 * hierba(a));
-        for (let n = 0; n < 16; n++) {          // árboles sueltos
-          const c = dado.ent(PASOS), w = dado.entre(5, 13), al = dado.entre(1, 2.6);
-          for (let j = -Math.ceil(w); j <= w; j++) { const k = (c + j + PASOS) % PASOS, copa = Math.sqrt(Math.max(0, 1 - (j / w) ** 2)); h[k] = Math.max(h[k], (0.6 + 0.9 * n2(x(c)) + al * (0.45 + 0.55 * copa)) * G * (Math.abs(j) < w ? 1 : 0)); }
-        }
-        cercana = h;
-      }
-    }
-    const i = dado.ent(PASOS);
-    return { capas, luz: { a: x(i), h: cercana[i] / G - 0.25 } };
-  }
+  const { PASOS } = OC;
 
   /* ---- La vista ---- */
 
@@ -110,11 +34,11 @@
     constructor(lienzoReal, avisa) {
       this.c = lienzoReal; this.x = lienzoReal.getContext("2d"); this.avisa = avisa;
       this.az = Math.PI; this.alt = 30 * G; this.fov = 70 * G;
-      this.año = 0.55; this.hora = 23; this.elegida = null; this.encima = null; this.dibujos = true;
+      this.ciclo = 0; this.año = 0.55; this.hora = 23; this.lat = 45 * G; this.elegida = null; this.encima = null; this.dibujos = true;
       this.calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.paso = { t: 1 }; this.trazo = 1; this.sucio = true;
       this.grano = grano(); this.nube = lienzo(2);
-      this.halos = OC.COLORES.map(c => destello(c, true)); this.mancha = destello("#ffffff", false); this.brasa = destello("#ffb45e", true);
+      this.halos = OC.COLORES.map(c => destello(c, true)); this.mancha = destello("#ffffff", false); this.brasa = destello("#ffb45e", true); this.luces = new Map(); this.fugaces = []; this.sonando = [];
       this.titila = Float32Array.from({ length: OC.ESTRELLAS }, () => Math.random() * TAU);
       this.#gestos();
       new ResizeObserver(() => this.mide()).observe(lienzoReal);
@@ -129,6 +53,8 @@
       this.nube.width = Math.ceil(w / 5); this.nube.height = Math.ceil(h / 5);
       this.sucio = true;
     }
+    /** El tiempo entero, en años, como lo piden las lunas y los errantes. */
+    get t() { return this.ciclo + this.año; }
     get escala() { return Math.sqrt(this.W * this.H) / 4 / Math.tan(this.fov / 4); }
     /** Altura a la que mirar para que el horizonte quede en esa parte de la pantalla. */
     altPara(parte) { return 2 * Math.atan((parte - 0.5) * this.H / 2 / this.escala); }
@@ -138,9 +64,11 @@
       this.hacia = { pos: new Float32Array(n * 3), mag: new Float32Array(n), man: new Float32Array(cielo.franja.manchas.length * 3), pol: new Float32Array(cielo.franja.polvo.flat()) };
       cielo.estrellas.forEach((e, i) => { this.hacia.pos.set(e.v, i * 3); this.hacia.mag[i] = e.m; });
       cielo.franja.manchas.forEach((m, i) => this.hacia.man.set(m.v, i * 3));
-      this.viejo = antes && animado && !this.calma ? { ...antes, tierra: this.tierra, p: this.p } : null;
+      const viaja = antes && this.cielo.claveMundo === cielo.claveMundo;     // mismas estrellas, otra latitud
+      this.viejo = antes && animado && !this.calma ? { ...antes, tierra: this.tierra, agua: this.cielo.agua, p: this.p, lat: this.lat, viaja } : null;
       this.pos = this.hacia.pos.slice(); this.mag = this.hacia.mag.slice(); this.man = this.hacia.man.slice(); this.pol = this.hacia.pol.slice();
-      this.cielo = cielo; this.p = OC.PALETAS[cielo.paleta]; this.tierra = tierra(cielo); this.elegida = this.encima = null; this.fugaz = null;
+      this.cielo = cielo; this.p = OC.PALETAS[cielo.paleta]; this.tierra = OC.horizonte(cielo); this.elegida = this.encima = null; this.fugaces = [];
+      if (!this.viejo) this.lat = cielo.latitud;
       this.paso = { t: this.viejo ? 0 : 1 }; this.trazo = this.calma ? 1 : 0; this.sucio = true;
       const dado = OC.azar(cielo.clave, "aurora");
       this.aurora = cielo.pueblo === "hielo" ? { az: dado.entre(-0.7, 0.7), ancho: dado.entre(0.8, 1.4), onda: OC.ruido(dado, 2, 9, 0.6), luz: OC.ruido(dado, 5, 40, 0.5) } : null;
@@ -149,7 +77,7 @@
     /* Dónde está cada cosa ahora */
     prepara() {
       this.ts = A.tiempoSideral(this.año, this.hora);
-      this.mh = A.aHorizonte(this.ts, this.cielo.latitud);
+      this.mh = A.aHorizonte(this.ts, this.lat);
       this.mm = A.mirada(this.az, this.alt);
       this.m = A.porMatriz(this.mm, this.mh);
     }
@@ -163,6 +91,7 @@
 
     /** Va hasta esa mirada y ese momento. Lo que no se diga se queda como está. */
     ve(a, ms = 1500) {
+      if (a.ciclo != null) { this.ciclo = a.ciclo; delete a.ciclo; }
       const de = { az: this.az, alt: this.alt, fov: this.fov, año: this.año, hora: this.hora }, fin = { ...de, ...a };
       fin.az = de.az + A.giro(fin.az - de.az);
       fin.alt = tope(fin.alt, 12 * G, 80 * G);
@@ -182,7 +111,7 @@
       for (let n = 0; n < 24; n++) {
         const año = n / 24, mh = A.aHorizonte(A.tiempoSideral(año, hora), cielo.latitud);
         const figs = cielo.figuras.map(f => ({ h: A.aplica(mh, f.centro), v: f.hechos.brilla ? 2.4 : f.clara.m < 2 ? 1.4 : 1 }));
-        const lunas = cielo.lunas.map(l => { const u = OC.luna(cielo, l, año, hora); return { h: A.aplica(mh, u.v), u, l }; });
+        const lunas = cielo.lunas.map(l => { const u = OC.luna(cielo, l, this.ciclo + año, hora); return { h: A.aplica(mh, u.v), u, l }; });
         const claro = lunas.reduce((s, { h, u, l }) => s + (h[2] > 0 ? u.llena * l.radio / G : 0), 0);
         const franja = Array.from({ length: 40 }, (_, i) => cielo.franja.punto(i / 40 * TAU, 0)).map(v => [A.aplica(mh, v), cielo.franja.luz(v)]);
         for (let j = 0; j < 24; j++) {
@@ -235,7 +164,7 @@
       const suelta = e => {
         if (!dedos.delete(e.pointerId)) return;
         pinza = 0; this.c.classList.remove("agarrado");
-        if (e.type === "pointerup" && movido < 5) this.avisa.toca(this.#cual(lugar(e), e.pointerType === "mouse" ? 16 : 30), this.#luzEn(lugar(e)));
+        if (e.type === "pointerup" && movido < 5) { const p = lugar(e), raton = e.pointerType === "mouse"; this.avisa.toca(this.#cual(p, raton ? 16 : 30), this.#luzEn(p), this.#astroEn(p, raton ? 16 : 26)); }
       };
       this.c.addEventListener("pointerup", suelta);
       this.c.addEventListener("pointercancel", suelta);
@@ -253,6 +182,15 @@
       const i = p ? this.#cual(p, 14) : null;
       if (i === this.encima) return;
       this.encima = i; this.c.style.cursor = i == null ? "" : "pointer"; this.sucio = true;
+    }
+    /** La luna, el errante o el cometa que haya bajo un punto. */
+    #astroEn(p, cerca) {
+      this.prepara();
+      const { cielo } = this, t = this.t + (this.hora - 24) / 24 / cielo.noches, c = OC.cometa(cielo.cometa, t);
+      const todos = [...cielo.lunas.map(a => ({ tipo: "luna", a, v: OC.luna(cielo, a, this.t, this.hora).v })), ...cielo.errantes.map(a => ({ tipo: "errante", a, v: OC.errante(a, t).v })), ...(c ? [{ tipo: "cometa", a: cielo.cometa, v: c.v }] : [])];
+      let mejor = null;
+      for (const o of todos) { const q = this.estrella(o.v), d = Math.hypot(q[0] - p[0], q[1] - p[1]) - (o.tipo === "luna" ? 8 : 0); if (q[2] > 0 && this.horizontales(o.v).alt > 0 && d < cerca && (!mejor || d < mejor.d)) mejor = { ...o, d }; }
+      return mejor;
     }
     #luzEn(p) {
       const l = this.tierra.luz, q = this.punto(l.a, l.h * G);
@@ -284,9 +222,10 @@
       const dt = Math.min(0.1, (ahora - (this.ultimo ?? ahora)) / 1000);
       let mueve = this.sucio;
       if (this.paso.t < 1) {
-        this.paso.t = Math.min(1, this.paso.t + dt / 1.3);
+        this.paso.t = Math.min(1, this.paso.t + dt / (this.viejo.viaja ? 2.8 : 1.3));
         const t = suave(this.paso.t), mezcla = (a, b, o) => { for (let i = 0; i < o.length; i++) o[i] = a[i] + (b[i] - a[i]) * t; };
-        mezcla(this.viejo.pos, this.hacia.pos, this.pos); mezcla(this.viejo.mag, this.hacia.mag, this.mag); mezcla(this.viejo.man, this.hacia.man, this.man); mezcla(this.viejo.pol, this.hacia.pol, this.pol);
+        this.lat = this.viejo.lat + (this.cielo.latitud - this.viejo.lat) * t;
+        if (!this.viejo.viaja) mezcla(this.viejo.pos, this.hacia.pos, this.pos); mezcla(this.viejo.mag, this.hacia.mag, this.mag); mezcla(this.viejo.man, this.hacia.man, this.man); mezcla(this.viejo.pol, this.hacia.pol, this.pol);
         if (this.paso.t >= 1) this.viejo = null;
         mueve = true;
       } else if (this.trazo < 1) { this.trazo = Math.min(1, this.trazo + dt / 1.1); mueve = true; }
@@ -310,7 +249,7 @@
     }
 
     pinta(s) {
-      const { x, W, H, p } = this;
+      const { x, W, H } = this, p = this.#paleta();
       this.prepara();
       x.setTransform(this.d, 0, 0, this.d, 0, 0);
       x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
@@ -320,9 +259,20 @@
       x.fillRect(0, 0, W, H);
       this.#estrellas(s);
       if (this.dibujos) this.#figuras(p);
+      this.#cometa(p);
+      this.#errantes(p);
       this.#lunas(p);
+      if (this.sonando.length) this.#sonando(p);
       this.#fugaz(s);
       this.#tierra(p, s);
+    }
+
+    /** Los colores de ahora: mientras se pasa de un cielo a otro, los de en medio. */
+    #paleta() {
+      if (!this.viejo?.p || this.viejo.p === this.p) return this.p;
+      const t = suave(this.paso.t), q = {};
+      for (const k of Object.keys(this.p)) q[k] = OC.mezclaColor(this.viejo.p[k], this.p[k], t);
+      return q;
     }
 
     #fondo(p) {
@@ -380,7 +330,7 @@
 
     #estrellas(s) {
       const { x, W, H, m, mh, pos, mag } = this, e = this.escala, est = this.cielo.estrellas, crece = tope(Math.sqrt(e / 800), 0.85, 1.5);
-      const lunar = this.cielo.lunas.reduce((l, u) => { const q = OC.luna(this.cielo, u, this.año, this.hora); return Math.max(l, this.horizontales(q.v).alt > 0 ? q.llena * u.radio / G : 0); }, 0);
+      const lunar = this.cielo.lunas.reduce((l, u) => { const q = OC.luna(this.cielo, u, this.t, this.hora); return Math.max(l, this.horizontales(q.v).alt > 0 ? q.llena * (1 - 0.85 * OC.sombra(u, q).cuanto) * u.radio / G : 0); }, 0);
       const limite = 6.9 - 1.1 * Math.min(1, lunar);     // con luna llena se ven menos
       x.fillStyle = OC.COLORES[3];
       for (let i = 0; i < this.pol.length; i += 3) {
@@ -440,7 +390,16 @@
         x.fillText(f.nombre.nombre, px, py);
         if (clara || sobre) {
           x.font = `12px ${OC.LETRA}`; x.textAlign = "left"; x.textBaseline = "middle"; x.globalAlpha = 0.8 * ver; x.fillStyle = p.tinta;
-          f.estrellas.forEach((e, i) => { if (e.nombre) x.fillText(e.nombre, q[i][0] + 9, q[i][1] - 8); });
+          const puestos = [];
+          // Las más brillantes eligen sitio primero; la que no quepa se queda sin rótulo.
+          f.estrellas.map((e, i) => [e, q[i]]).filter(([e]) => e.nombre).sort((a, b) => a[0].m - b[0].m).forEach(([e, c]) => {
+            const an = x.measureText(e.nombre).width;
+            for (const [dx, dy] of [[9, -8], [-9 - an, -8], [9, 9], [-9 - an, 9]]) {
+              const r = [c[0] + dx - 3, c[1] + dy - 8, c[0] + dx + an + 3, c[1] + dy + 8];
+              if (puestos.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) continue;
+              puestos.push(r); x.fillText(e.nombre, c[0] + dx, c[1] + dy); break;
+            }
+          });
           x.textAlign = "center"; x.textBaseline = "top";
         }
       }
@@ -450,12 +409,12 @@
     #lunas(p) {
       const { x } = this;
       for (const l of this.cielo.lunas) {
-        const u = OC.luna(this.cielo, l, this.año, this.hora), c = this.estrella(u.v);
+        const u = OC.luna(this.cielo, l, this.t, this.hora), c = this.estrella(u.v), roja = u.llena > 0.9 ? OC.sombra(l, u) : null;
         if (c[2] < 0) continue;
         const r = Math.max(7, l.radio * 2 / (1 + c[2]) * this.escala * 1.7);
         if (c[0] < -9 * r || c[1] < -9 * r || c[0] > this.W + 9 * r || c[1] > this.H + 9 * r) continue;
         const hacia = this.estrella(A.unidad(u.v.map((a, i) => a + 0.02 * (u.sol[i] - A.punto(u.v, u.sol) * a)))), giro = Math.atan2(hacia[1] - c[1], hacia[0] - c[0]);
-        x.globalCompositeOperation = "lighter"; x.globalAlpha = 0.34 * u.llena;
+        x.globalCompositeOperation = "lighter"; x.globalAlpha = 0.34 * u.llena * (1 - 0.75 * (roja?.cuanto ?? 0));
         x.drawImage(this.mancha, c[0] - 8 * r, c[1] - 8 * r, 16 * r, 16 * r);
         x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
         x.save(); x.translate(c[0], c[1]); x.rotate(giro);
@@ -468,31 +427,113 @@
         x.fill(); x.clip();
         x.rotate(-giro); x.fillStyle = p.medio; x.globalAlpha = 0.13;
         for (const [a, b, t] of l.mares) { x.beginPath(); x.arc(a * r, b * r, t * r, 0, TAU); x.fill(); }
+        if (roja?.cuanto) {          // la sombra del mundo: por dentro no es negra, es del color de todos los atardeceres a la vez
+          const q = this.estrella(roja.centro), a = Math.atan2(q[1] - c[1], q[0] - c[0]), d = roja.d / l.radio * r, R = OC.SOMBRA / l.radio * r;
+          const g = x.createRadialGradient(Math.cos(a) * d, Math.sin(a) * d, R * 0.3, Math.cos(a) * d, Math.sin(a) * d, R * 1.04);
+          g.addColorStop(0, "rgba(96,26,16,.88)"); g.addColorStop(0.9, "rgba(150,52,28,.84)"); g.addColorStop(1, "rgba(150,52,28,0)");
+          x.globalAlpha = 1; x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r);
+        }
         x.restore();
         x.font = `italic 14px ${OC.LETRA}`; x.textAlign = "center"; x.textBaseline = "top"; x.fillStyle = p.tinta; x.globalAlpha = 0.7;
         x.fillText(l.nombre, c[0], c[1] + r + 7); x.globalAlpha = 1;
       }
     }
 
-    /** De vez en cuando cae una. */
+    /** Los errantes no titilan: así se los distingue. */
+    #errantes(p) {
+      const { x, W, H } = this;
+      x.textAlign = "center"; x.textBaseline = "top";
+      for (const e of this.cielo.errantes) {
+        const q = OC.errante(e, this.t + (this.hora - 24) / 24 / this.cielo.noches), c = this.estrella(q.v), alt = A.aplica(this.mh, q.v)[2];
+        if (c[2] < 0 || alt < -0.01 || c[0] < -30 || c[1] < -30 || c[0] > W + 30 || c[1] > H + 30) continue;
+        const r = tope(4.6 - 0.62 * q.m, 2.6, 6.4) * tope(Math.sqrt(this.escala / 800), 0.85, 1.4), t = r * 5.2;
+        x.globalAlpha = this.#aire(alt);
+        x.drawImage(this.luces.get(e.tono) ?? this.luces.set(e.tono, destello(e.tono, true)).get(e.tono), c[0] - t, c[1] - t, 2 * t, 2 * t);
+        if (!this.dibujos || this.tapado?.(c[0], c[1])) continue;
+        x.font = `italic 14px ${OC.LETRA}`; x.fillStyle = p.tinta; x.globalAlpha = 0.7; x.fillText(e.nombre, c[0], c[1] + r + 6);
+      }
+      x.globalAlpha = 1;
+    }
+
+    /** Un aro que se abre alrededor de la estrella que está sonando. */
+    suena(e) { if (!this.calma) this.sonando.push({ e, s: performance.now() / 1000 }); this.sucio = true; }
+    #sonando(p) {
+      const ahora = performance.now() / 1000, { x } = this;
+      this.sonando = this.sonando.filter(o => {
+        const t = (ahora - o.s) / 1.7, q = this.estrella(o.e.v); if (t >= 1) return false;
+        if (q[2] < 0) return true;
+        x.globalAlpha = 0.6 * (1 - t) ** 2; x.strokeStyle = p.tinta; x.lineWidth = 1; x.beginPath(); x.arc(q[0], q[1], 5 + 24 * Math.sqrt(t), 0, TAU); x.stroke();
+        return true;
+      });
+      x.globalAlpha = 1;
+    }
+
+    #cometa(p) {
+      const q = OC.cometa(this.cielo.cometa, this.t + (this.hora - 24) / 24 / this.cielo.noches);
+      if (!q) return;
+      const c = this.estrella(q.v), f = this.estrella(q.punta), alt = A.aplica(this.mh, q.v)[2], { x } = this;
+      if (c[2] < 0.05 || f[2] < 0.05 || alt < -0.06) return;
+      const luz = tope((5.4 - q.m) / 5, 0.1, 1) * this.#aire(alt), dx = f[0] - c[0], dy = f[1] - c[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      x.globalCompositeOperation = "lighter";
+      const color = rgb(this.cielo.cometa.tono).join(",");
+      // Muchos hilos finos: el gas va recto y el polvo, que pesa más, se queda atrás y se abre.
+      const HILOS = 44;
+      for (let i = 0; i < HILOS; i++) {
+        const u = i / (HILOS - 1), polvo = tope((u - 0.18) / 0.82, 0, 1), abre = (u - 0.18) * 0.12 + polvo ** 1.5 * 0.42, largo = 1 - 0.34 * polvo, w = u < 0.36 ? Math.exp(-(((u - 0.18) / 0.075) ** 2)) * 0.2 + 0.05 : 0.062 * (1 - polvo) ** 0.8;
+        const px = c[0] + dx * largo + nx * l * abre, py = c[1] + dy * largo + ny * l * abre, g = x.createLinearGradient(c[0], c[1], px, py), an = l * (0.012 + 0.02 * polvo);
+        g.addColorStop(0, `rgba(${color},${w * luz})`); g.addColorStop(0.3, `rgba(${color},${w * luz * 0.5})`); g.addColorStop(1, `rgba(${color},0)`);
+        const mx = c[0] + dx * largo * 0.55 + nx * l * abre * 0.36, my = c[1] + dy * largo * 0.55 + ny * l * abre * 0.36;
+        x.fillStyle = g; x.beginPath(); x.moveTo(c[0] - nx * 2, c[1] - ny * 2);
+        x.quadraticCurveTo(mx - nx * an, my - ny * an, px - nx * an * 2, py - ny * an * 2); x.lineTo(px + nx * an * 2, py + ny * an * 2);
+        x.quadraticCurveTo(mx + nx * an, my + ny * an, c[0] + nx * 2, c[1] + ny * 2); x.fill();
+      }
+      const r = 12 + 16 * luz;
+      x.globalAlpha = luz; x.drawImage(this.mancha, c[0] - r, c[1] - r, 2 * r, 2 * r); x.drawImage(this.halos[3], c[0] - r * 0.8, c[1] - r * 0.8, 1.6 * r, 1.6 * r);
+      x.globalCompositeOperation = "source-over"; x.globalAlpha = 0.75;
+      if (this.dibujos && !this.tapado?.(c[0], c[1])) { x.font = `italic 14px ${OC.LETRA}`; x.textAlign = "center"; x.textBaseline = "top"; x.fillStyle = p.tinta; x.fillText(this.cielo.cometa.nombre, c[0], c[1] + 14); }
+      x.globalAlpha = 1;
+    }
+
+    /** De vez en cuando cae una. En las noches de lluvia caen muchas, y todas vienen del mismo sitio. */
     #fugaz(s) {
       if (this.calma) return;
+      const { cielo, x } = this, t0 = this.t;
+      let lluvia = null, fuerza = 0;
+      for (const l of cielo.lluvias) { const f = OC.cae(l, cielo.noches, t0); if (f > fuerza && this.horizontales(l.origen).alt > 0.05) { fuerza = f; lluvia = l; } }
+      if (fuerza < 0.06) lluvia = null;
       this.proxima ??= s + 9 + Math.random() * 20;
-      if (!this.fugaz && s > this.proxima) {
-        const a = Math.random() * TAU;
-        this.fugaz = { s, az: this.az + (Math.random() - 0.5) * this.fov, alt: this.alt + (0.1 + 0.25 * Math.random()) * this.fov, da: Math.cos(a) * 0.3, dh: -0.12 - 0.12 * Math.random() };
-        this.proxima = s + 18 + Math.random() * 45;
+      if (lluvia && this.proxima > s + 4) this.proxima = s + Math.random() * 2;
+      if (s > this.proxima && this.fugaces.length < 9) {
+        const { mm, m, W, H } = this, e = this.escala;
+        // Un punto cualquiera de la pantalla, llevado al cielo.
+        const px = (Math.random() - 0.5) * W * 0.95 / e, py = (Math.random() - 0.35) * H * 0.8 / e, k = 4 / (4 + px * px + py * py), w = [px * k, py * k, 2 * k - 1];
+        const v = [0, 1, 2].map(i => m[i] * w[0] + m[3 + i] * w[1] + m[6 + i] * w[2]), c = lluvia ? A.punto(v, lluvia.origen) : 0;
+        const rumbo = lluvia ? A.unidad(v.map((a, i) => a * c - lluvia.origen[i])) : A.unidad(A.cruz(v, [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]));
+        const largo = lluvia ? 0.06 + 0.3 * Math.sqrt(Math.max(0, 1 - c * c)) * (0.5 + Math.random()) : 0.16 + 0.14 * Math.random();
+        if (A.aplica(this.mh, v)[2] > 0.05 && mm) this.fugaces.push({ s, v, rumbo, largo, luz: 0.45 + 0.55 * Math.random(), dura: (lluvia ? 0.55 / lluvia.rapida : 0.7) * (0.7 + 0.6 * Math.random()) });
+        this.proxima = s + (lluvia ? 0.1 + Math.random() * 0.9 / fuerza : 18 + Math.random() * 45);
       }
-      const f = this.fugaz; if (!f) return;
-      const t = (s - f.s) / 0.7;
-      if (t > 1.35) { this.fugaz = null; return; }
-      const q = this.punto(f.az + f.da * Math.min(1, t), f.alt + f.dh * Math.min(1, t)), r = this.punto(f.az + f.da * Math.max(0, t - 0.4), f.alt + f.dh * Math.max(0, t - 0.4));
-      const { x } = this, g = x.createLinearGradient(r[0], r[1], q[0], q[1]);
-      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, `rgba(255,255,255,${0.85 * (1 - Math.max(0, t - 1) / 0.35)})`);
-      x.strokeStyle = g; x.lineWidth = 1.5; x.beginPath(); x.moveTo(r[0], r[1]); x.lineTo(q[0], q[1]); x.stroke();
+      x.lineWidth = 1.5;
+      this.fugaces = this.fugaces.filter(f => {
+        const t = (s - f.s) / f.dura; if (t > 1.35) return false;
+        const en = k => this.estrella([0, 1, 2].map(i => f.v[i] * Math.cos(k * f.largo) + f.rumbo[i] * Math.sin(k * f.largo))), q = en(Math.min(1, t)), r = en(Math.max(0, t - 0.4));
+        if (q[2] < 0 || r[2] < 0) return true;
+        const g = x.createLinearGradient(r[0], r[1], q[0], q[1]);
+        g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, `rgba(255,255,255,${0.9 * f.luz * (1 - Math.max(0, t - 1) / 0.35)})`);
+        x.strokeStyle = g; x.beginPath(); x.moveTo(r[0], r[1]); x.lineTo(q[0], q[1]); x.stroke();
+        return true;
+      });
     }
 
     #tierra(p, s) {
+      // De viaje, la tierra que se deja se hunde y la que viene se levanta.
+      const v = this.viejo, a = v ? this.paso.t : 1, antes = v && a < 0.5, hunde = (v ? (antes ? a : 1 - a) * 2 : 0) ** 2 * 24 * G;
+      const actual = this.tierra;
+      if (antes) this.tierra = v.tierra;
+      this.#suelo(p, s, hunde, antes ? v.agua : this.cielo.agua);
+      this.tierra = actual;
+    }
+    #suelo(p, s, hunde, agua) {
       const { x, W, H } = this;
       const mezcla = t => { const a = rgb(p.lejos), b = rgb(t < 0 ? p.bajo : p.suelo); t = Math.abs(t); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; };
       const perfil = h => {
@@ -500,7 +541,7 @@
         x.beginPath(); x.rect(-10, -10, W + 20, H + 20);
         const aqui = Math.round(this.az / TAU * PASOS);
         for (let j = -PASOS / 2; j < PASOS / 2;) {
-          const i = ((aqui + j) % PASOS + PASOS) % PASOS, q = this.punto(i / PASOS * TAU, h[i]);
+          const i = ((aqui + j) % PASOS + PASOS) % PASOS, q = this.punto(i / PASOS * TAU, h[i] - hunde);
           if (j === -PASOS / 2) x.moveTo(q[0], q[1]); else x.lineTo(q[0], q[1]);
           j += Math.abs(j) > 800 ? 16 : 1;
         }
@@ -508,25 +549,26 @@
       };
       const capas = this.tierra.capas;
       capas.forEach((c, n) => {
-        if (this.cielo.agua && n === capas.length - 1) { this.#agua(p, s, mezcla(0.62), perfil); this.#cabo(c.h, mezcla(1)); return; }
+        if (agua && n === capas.length - 1) { this.#agua(p, s, mezcla(0.62), perfil, hunde); this.#cabo(c.h, mezcla(1), hunde); return; }
         x.fillStyle = mezcla(c.tono); perfil(c.h);
       });
-      this.#luz(p, s, mezcla(1));
+      if (!hunde) this.#luz(p, s, mezcla(1));
     }
 
     /** El cabo del faro: una lengua de tierra que entra en el agua. */
-    #cabo(h, color) {
+    #cabo(h, color, hunde) {
       const { x } = this, { desde, hasta } = this.tierra.cabo, N = 260, a = i => desde + (hasta - desde) * i / N;
       if (this.punto((desde + hasta) / 2, 0)[2] < 0) return;
       x.fillStyle = color; x.beginPath();
-      for (let i = 0; i <= N; i++) { const q = this.punto(a(i), h[((Math.round(a(i) / TAU * PASOS) % PASOS) + PASOS) % PASOS]); x.lineTo(q[0], q[1]); }
-      for (let i = N; i >= 0; i--) { const t = 1 - Math.abs(2 * i / N - 1), q = this.punto(a(i), -2.4 * Math.sqrt(t) * G); x.lineTo(q[0], q[1]); }
+      for (let i = 0; i <= N; i++) { const q = this.punto(a(i), h[((Math.round(a(i) / TAU * PASOS) % PASOS) + PASOS) % PASOS] - hunde); x.lineTo(q[0], q[1]); }
+      for (let i = N; i >= 0; i--) { const t = 1 - Math.abs(2 * i / N - 1), q = this.punto(a(i), -2.4 * Math.sqrt(t) * G - hunde); x.lineTo(q[0], q[1]); }
       x.closePath(); x.fill();
     }
 
-    #agua(p, s, color, perfil) {
+    #agua(p, s, color, perfil, hunde) {
       const { x } = this;
       x.fillStyle = color; perfil(this.llano ??= new Float32Array(PASOS));
+      if (hunde) return;
       x.strokeStyle = p.tinta; x.lineWidth = 1;
       this.olas ??= Array.from({ length: 260 }, () => [Math.random() * TAU, Math.random() ** 2, Math.random() * TAU, 0.5 + Math.random()]);
       for (const [a, h, f, l] of this.olas) {
@@ -538,7 +580,7 @@
       }
       // El camino de luz que dejan las lunas en el agua.
       for (const l of this.cielo.lunas) {
-        const u = OC.luna(this.cielo, l, this.año, this.hora), h = this.horizontales(u.v);
+        const u = OC.luna(this.cielo, l, this.t, this.hora), h = this.horizontales(u.v);
         if (h.alt < 0) continue;
         x.strokeStyle = l.tono;
         for (let i = 0; i < 46; i++) {

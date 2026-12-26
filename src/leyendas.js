@@ -20,6 +20,13 @@
   };
   const juntos = (c, o) => { const f = c.fem && o.fem; return { los: f ? "las" : "los", os: f ? "as" : "os", otro: o.fem ? "la otra" : "el otro" }; };
 
+  /** Una lista como se dice: «a, b y c», y «e» delante de i. */
+  OC.lista = function lista(cosas) {
+    if (cosas.length < 2) return cosas[0] ?? "";
+    const ultima = cosas[cosas.length - 1];
+    return `${cosas.slice(0, -1).join(", ")} ${/^h?[ií](?![aeou])/i.test(ultima) ? "e" : "y"} ${ultima}`;
+  };
+
   /* ---- Lo que se cuenta ---- */
 
   // [hecho, clases de la figura, clases de la otra, texto]. V = animal o persona; * = cualquiera.

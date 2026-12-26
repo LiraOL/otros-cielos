@@ -1,18 +1,20 @@
 # Otros cielos
 
-Escribe el nombre de un lugar, real o inventado, y mira su cielo.
+Escribe el nombre de un lugar, real o inventado, y mira su cielo. Debajo hay un mundo.
+
+**[Abrir Otros cielos](https://liraol.github.io/otros-cielos/)**
 
 ![El cielo de Monte Gris, con la figura de la Peregrina señalada y su leyenda al lado](docs/monte-gris.jpg)
 
-Cada nombre tiene el suyo, siempre el mismo: sus estrellas, sus lunas, una franja blanca y unas treinta constelaciones con las leyendas de la gente que vive debajo. Se puede girar, esperar a que pase la noche, cambiar de estación y sacar la carta estelar en papel.
+Cada nombre tiene su cielo, siempre el mismo: sus estrellas, sus lunas, sus planetas, una franja blanca y unas treinta constelaciones con las leyendas de la gente que vive debajo. Y cada cielo está encima de un mundo con su mapa, su calendario, sus noches y un libro.
 
 ## Verlo
 
-Descarga el repositorio y abre `index.html` con doble clic. No hay que instalar nada, no usa servidor y el nombre que escribas no sale de tu navegador.
+En [liraol.github.io/otros-cielos](https://liraol.github.io/otros-cielos/), o descargando el repositorio y abriendo `index.html` con doble clic. No hay que instalar nada. El nombre que escribas no sale de tu navegador.
 
 - **Arrastra** para mirar alrededor y usa la rueda o dos dedos para acercarte. Con el teclado, las flechas, `+` y `-`.
-- **Toca una figura** para leer su leyenda. Si esa noche no se ve, el cielo gira hasta una en que sí.
-- **La dirección guarda el nombre.** Quien la abra verá el mismo cielo que tú.
+- **Toca una figura** para leer su leyenda. Si esa noche no se ve, el cielo gira hasta una en que sí. También se pueden tocar las lunas, los planetas y el cometa.
+- **La dirección guarda el sitio.** Quien la abra verá el mismo cielo que tú.
 
 ## Las leyendas son verdad
 
@@ -30,11 +32,50 @@ Debajo de cada leyenda está el hecho sin adornos, para comprobarlo moviendo la 
 
 Los nombres salen de la forma: una fila de estrellas puede ser una lanza o un remo, y un lazo con cola, un cazo o una raya. En la costa se ven más barcas y en el llano, más arados. Cuando el nombre del sitio da una pista, se aprovecha: Puerto Ciego tiene mar y faro.
 
-![El cielo de Vadohondo, con una aurora sobre el hielo](docs/vadohondo.jpg)
+## Un mundo debajo de cada cielo
+
+**Mapa** enseña el mundo entero: costas, montes, ríos, caminos y 36 pueblos. Al tocar uno se ve por dónde se va y cuántos días se tarda.
+
+![El mapa del mundo de Vadohondo, con el camino a Cala de los Perros marcado](docs/mapa.jpg)
+
+Las estrellas son del mundo; las constelaciones, de cada gente. En `Puerto Ciego, Vadohondo` brillan las mismas estrellas que en Vadohondo, pero la gente de allí une otras y cuenta otra cosa. Al viajar al sur, el polo baja y salen estrellas que en casa no se han visto nunca.
+
+En la ficha de cada figura, **Lo que ven otras gentes** enseña qué hay en esas mismas estrellas para los demás pueblos.
+
+Si el pueblo que buscas no está en el mapa, escribe su nombre y se le hará un sitio. Siempre será el mismo.
+
+## Un año entero
+
+**Almanaque** tiene los meses, las fiestas y lo que pasa arriba. Los meses llevan el nombre de la figura que manda a medianoche, la semana tiene un día por cada luz que se mueve y las fiestas caen donde cae lo que celebran.
+
+![El almanaque de Vadohondo, con dos lunas en cada noche](docs/almanaque.jpg)
+
+Los eclipses, las lluvias de estrellas, los cruces de planetas y las vueltas del cometa salen de mover los astros, no de un sorteo. Al tocar una noche, el cielo va a ella y mira hacia donde hay que mirar. Se puede avanzar o retroceder cuantos años se quiera.
+
+![El cometa Trutun sobre Madrid en el año 906](docs/cometa.jpg)
+
+## Una noche contada
+
+**Contar la noche** cuenta la que está puesta, desde que se pone el sol hasta que sale: cuándo aparece cada luna, qué fiesta es, qué figuras pasan por encima y qué se dice de ellas. Dura unos dos minutos.
+
+![La noche contada: la figura del Lagarto y lo que se dice de su estrella roja](docs/noche.jpg)
+
+**Sonido** pone el viento, el mar o los grillos del sitio. Cada estrella tiene su nota, según lo alta que esté, y cada figura, su melodía. Todo se fabrica en el momento: no hay ninguna grabación.
+
+## Un libro
+
+Cada mundo tiene escrito un libro de viaje, *El forro del abrigo*. Alguien hereda un abrigo con una constelación cosida por dentro que en su pueblo no conoce nadie, y sale a buscar de quién es.
+
+![La primera página del libro de Vadohondo](docs/libro.jpg)
+
+El viaje se puede seguir en el mapa y en el almanaque: los caminos, los días, las lunas y los eclipses del libro son los de ese mundo. Son unas tres mil palabras en siete capítulos. Se lee en la página, se descarga o se imprime.
 
 ## En una partida de rol
 
-**Carta** dibuja el cielo entero en una hoja. Se descarga como imagen o SVG, y se imprime con todas las leyendas detrás. Sirve para dar a los jugadores el cielo de su mundo, para que una pista esté en una constelación o para saber qué se ve esa noche desde la muralla.
+- **Mapa y carta estelar** se descargan como imagen o SVG, y se imprimen. La carta lleva todas las leyendas detrás.
+- **El almanaque impreso** sirve de calendario de campaña, con las fiestas y las lunas de cada noche.
+- **Una pista puede estar en el cielo.** Dos pueblos que discuten por el nombre de una figura hablan de las mismas estrellas.
+- **Contar la noche** vale para abrir una sesión, o para una guardia.
 
 ![Carta estelar de Monte Gris](docs/carta.svg)
 
@@ -50,19 +91,28 @@ JavaScript sin dependencias ni compilación.
 | `src/formas.js` | De la forma de una figura a su nombre |
 | `src/leyendas.js` | Las leyendas y la gente que las cuenta |
 | `src/lengua.js` | Nombres de estrellas, de lunas y de sitios |
+| `src/errantes.js` | Planetas, cometa, lluvias de estrellas y eclipses |
+| `src/tierra.js` | Relieve, clima, ríos y lagos |
+| `src/mundo.js` | Pueblos, gentes, caminos y regiones |
+| `src/almanaque.js` | Meses, fiestas y crónica |
+| `src/noche.js` | La noche contada |
+| `src/libro.js`, `src/encuaderna.js` | El libro y su maquetación |
+| `src/sonido.js` | El ambiente y las notas |
+| `src/horizonte.js`, `src/mapa.js`, `src/carta.js` | Lo que se dibuja: horizontes, mapa y carta |
 | `src/vista.js` | El cielo en pantalla |
-| `src/carta.js` | La carta estelar |
-| `src/app.js` | Los controles de la página |
+| `src/app.js`, `src/hojas.js` | Los controles de la página |
 
 Las pruebas necesitan Node 22 o posterior:
 
 ```sh
-node pruebas/cielo.test.js
+node --test pruebas/cielo.test.js pruebas/mundo.test.js
 ```
+
+Comprueban, entre otras cosas, que cada leyenda pasa de verdad en su cielo, que cada eclipse anunciado se ve esa noche desde ese pueblo y que a todos los pueblos se puede llegar.
 
 **Añadir una leyenda** es añadir una línea en `src/leyendas.js`: el hecho que explica, qué clase de figura la protagoniza y el texto. Cambia algunas leyendas, pero no mueve ninguna estrella.
 
-**Cambiar el cielo de todos.** Si se toca cómo se colocan las estrellas o se eligen los nombres, quien tenga guardado un cielo encontrará otro. `pruebas/huellas.json` lo vigila; si el cambio es a propósito, se actualiza con `node pruebas/huellas.js`.
+**Cambiar el cielo de todos.** Si se toca cómo se colocan las estrellas, los pueblos o los nombres, quien tenga guardado un sitio encontrará otro. `pruebas/huellas.json` y `pruebas/huellas-mundo.json` lo vigilan; si el cambio es a propósito, se actualizan con `node pruebas/huellas.js`.
 
 ## De dónde sale
 

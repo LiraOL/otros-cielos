@@ -18,9 +18,14 @@
     { alto: "#0a0713", medio: "#1b1631", bajo: "#453750", lejos: "#241c38", suelo: "#0b0815", tinta: "#ebe4f0", acento: "#e9d66b" }
   ];
 
-  OC.genera = function genera(nombre) {
-    const clave = OC.normaliza(nombre);
-    const cielo = { nombre: String(nombre).replace(/\s+/g, " ").trim(), clave };
+  /** El cielo de un sitio. «Sitio» a secas es la casa de su propio mundo; «Sitio, Mundo», un sitio en el mundo de otro. */
+  OC.genera = function genera(texto) {
+    const { sitio, mundo, propio } = OC.parte(texto);
+    return propio ? casa(sitio) : enMundo(sitio, OC.mundo(mundo));
+  };
+
+  function casa(nombre) {
+    const clave = OC.normaliza(nombre), cielo = { nombre, clave, propio: true, nombreMundo: nombre, claveMundo: clave };
     const dado = OC.azar(clave, "lugar");
     cielo.pueblo = OC.pueblo(clave);
     const [bajo, alto] = { mar: [28, 54], montaña: [34, 52], desierto: [18, 36], bosque: [42, 58], hielo: [58, 68], llano: [36, 52] }[cielo.pueblo];
@@ -28,6 +33,7 @@
     cielo.noches = 280 + dado.ent(190);
     cielo.paleta = dado.elige({ mar: [0, 1, 3, 4, 6], montaña: [0, 3, 4, 6], desierto: [2, 5, 0], bosque: [1, 3, 5, 6], hielo: [0, 1, 4, 6], llano: [5, 2, 0, 3] }[cielo.pueblo]);
     cielo.nombrar = OC.lengua(clave);
+    cielo.gente = { i: 0, tipo: cielo.pueblo, nombre: OC.gentilicio(clave) };
 
     cielo.franja = franja(clave, cielo);
     cielo.estrellas = estrellas(clave, cielo);
@@ -35,8 +41,52 @@
     cielo.figuras = figuras(clave, cielo);
     bautiza(clave, cielo);
     cuenta(clave, cielo);
+    OC.ponErrantes(cielo); OC.nombraErrantes(cielo, clave);
     return cielo;
+  }
+
+  /* ---- El mismo cielo desde otra parte ---- */
+
+  const PALETA_DE = { mar: [0, 1, 3, 4, 6], montaña: [0, 3, 4, 6], desierto: [2, 5, 0], bosque: [1, 3, 5, 6], hielo: [0, 1, 4, 6], llano: [5, 2, 0, 3] };
+  function base(mundo, lugar, gente) {
+    const { casa: c } = mundo, dado = OC.azar(`${mundo.clave}|${lugar.clave}`, "lugar");
+    return {
+      nombre: lugar.nombre, clave: `${lugar.clave}, ${mundo.clave}`, propio: false, nombreMundo: mundo.nombre, claveMundo: mundo.clave, lugar,
+      pueblo: lugar.tipo, latitud: lugar.lat * G, noches: c.noches, añoCero: c.añoCero, errantes: c.errantes, cometa: c.cometa, lluvias: c.lluvias, paleta: dado.elige(PALETA_DE[lugar.tipo]), gente
+    };
+  }
+
+  /** El cielo tal como lo cuenta una gente en su capital: de ahí salen los nombres que usan todos los suyos. */
+  OC.deGente = function deGente(mundo, gente) {
+    if (!gente.i) return mundo.casa;
+    if (gente.cielo) return gente.cielo;
+    const { casa: c } = mundo, { clave } = gente, cielo = base(mundo, mundo.lugares[gente.capital], gente), dado = OC.azar(clave, "franja");
+    const [art, nombre, porque] = dado.elige(OC.GENTES[gente.tipo].franja), el = `${art} ${nombre}`;
+    cielo.nombrar = OC.lengua(clave);
+    cielo.franja = { ...c.franja, nombre, el, del: art === "el" ? `del ${nombre}` : `de la ${nombre}`, porque };
+    cielo.estrellas = c.estrellas.map(e => ({ v: e.v, m: e.m, color: e.color, i: e.i, ...(e.polar && { polar: true }) }));
+    cielo.lunas = c.lunas.map(l => ({ ...l, nombre: cielo.nombrar() }));
+    cielo.figuras = figuras(clave, cielo, OC.azar(clave, "gusto"));
+    bautiza(clave, cielo);
+    cuenta(clave, cielo);
+    OC.nombraErrantes(cielo, clave);
+    return gente.cielo = cielo;
   };
+
+  function enMundo(sitio, mundo) {
+    const lugar = mundo.lugar(sitio), gente = mundo.gentes[lugar.gente], suyo = OC.deGente(mundo, gente);
+    if (lugar.capital) return suyo;
+    // Un pueblo cualquiera: las figuras de su gente, vistas desde aquí. Las que no salen, aquí no se cuentan.
+    const cielo = base(mundo, lugar, gente), clave = `${gente.clave}|${lugar.clave}`;
+    Object.assign(cielo, { franja: suyo.franja, estrellas: suyo.estrellas, lunas: suyo.lunas, errantes: suyo.errantes, cometa: suyo.cometa });
+    cielo.nombrar = OC.lengua(gente.clave, lugar.clave);
+    cielo.figuras = suyo.figuras.filter(f => A.culminacion(f.dec, cielo.latitud) > 9 * G)
+      .map((f, i) => ({ estrellas: f.estrellas, aristas: f.aristas, centro: f.centro, puntos: f.puntos, forma: f.forma, nombre: f.nombre, corto: f.corto, i, de: f }));
+    mira(cielo);
+    ponNombres(cielo, e => OC.lengua(gente.clave, `estrella ${e.i}`)());
+    cuenta(clave, cielo);
+    return cielo;
+  }
 
   /* ---- La franja blanca ---- */
 
@@ -122,9 +172,9 @@
     });
   }
 
-  /** Dónde está una luna y cuánto se ve de ella, en una noche del año (0 a 1) y a una hora. */
-  OC.luna = function (cielo, luna, año, hora) {
-    const dias = año * cielo.noches + (hora - 24) / 24, separacion = TAU * ((dias / luna.periodo + luna.fase) % 1);
+  /** Dónde está una luna y cuánto se ve de ella, en una noche del año (0 a 1) y a una hora. Con `exacto`, el año ya lleva la hora. */
+  OC.luna = function (cielo, luna, año, hora, exacto) {
+    const dias = año * cielo.noches + (exacto ? 0 : (hora - 24) / 24), separacion = TAU * ((dias / luna.periodo + luna.fase) % 1);
     const lon = A.sol(año) + separacion, e = A.ecliptica(lon);
     const v = A.unidad([e[0], e[1], e[2] + Math.sin(lon - luna.nodo) * luna.ladeo]);
     return { v, sol: A.ecliptica(A.sol(año)), llena: (1 - Math.cos(separacion)) / 2, crece: Math.sin(separacion) > 0 };
@@ -133,13 +183,17 @@
   /* ---- Las figuras ---- */
 
   /** Une estrellas cercanas y brillantes, como haría alguien con el dedo. */
-  function figuras(clave, cielo) {
+  function figuras(clave, cielo, gusto) {
     const dado = OC.azar(clave, "figuras"), lat = cielo.latitud, hechas = [], cogida = new Map();
     const posibles = cielo.estrellas.filter(e => e.m < 4.75 && A.culminacion(A.dec(e.v), lat) > 7 * G);
+    // Cada gente empieza a mirar por un sitio y une a su manera; si no, todas verían lo mismo.
+    const sal = gusto ? 1 + gusto.ent(1e6) : 0, [pesaLejos, pesaDebil, capricho] = gusto ? [gusto.entre(0.45, 1.05), gusto.entre(0.9, 1.9), gusto.entre(2.5, 5)] : [0.75, 1.4, 1.6];
+    if (gusto) { const orden = new Map(posibles.map(e => [e, e.m + gusto.entre(-0.55, 0.55)])); posibles.sort((a, b) => orden.get(a) - orden.get(b)); }
     const cerca = Math.cos(4.6 * G), tope = 28 + dado.ent(9);
 
     for (const semilla of posibles) {
-      if (semilla.m > 3.7 || hechas.length >= tope) break;
+      if (hechas.length >= tope) break;
+      if (semilla.m > 3.7) { if (gusto) continue; break; }
       if (cogida.has(semilla.i)) continue;
       if (hechas.some(f => f.estrellas.some(e => A.punto(e.v, semilla.v) > Math.cos(6.5 * G)))) continue;
 
@@ -157,7 +211,7 @@
           for (let i = 0; i < dentro.length; i++) {
             const d = dist(p, xy[i]) / G, g = grado(aristas, i);
             if (d > 13 || g >= 4) continue;
-            const coste = d * 0.75 + e.m * 1.4 + (g >= 2 ? (1 - ramas) * 7 + 1 : 0) + ruidoFijo(e.i, i) * 1.6;
+            const coste = d * pesaLejos + e.m * pesaDebil + (g >= 2 ? (1 - ramas) * 7 + 1 : 0) + ruidoFijo(e.i + sal, i) * capricho;
             if (mejor && coste >= mejor.coste) continue;
             if (!cabe(xy, aristas, i, p, 38 * G)) continue;
             mejor = { coste, e, p, i };
@@ -277,11 +331,15 @@
       f.nombre = OC.nombrar(palabra, dado.si(0.36) ? apellido(dado, f, palabra) : null);
       f.corto = OC.nombrar(palabra);     // en su propia leyenda no hace falta el apellido
     }
+    ponNombres(cielo, () => cielo.nombrar());
+  }
+
+  function ponNombres(cielo, nombrar) {
     // Las que más brillan tienen nombre propio, y siempre la mejor de cada figura contada por ella.
-    for (const e of cielo.estrellas) if (e.polar || (e.i < 45 && A.culminacion(A.dec(e.v), cielo.latitud) > 7 * G && e.m < 2.35)) e.nombre = cielo.nombrar();
+    for (const e of cielo.estrellas) if (e.polar || (e.i < 45 && A.culminacion(A.dec(e.v), cielo.latitud) > 7 * G && e.m < 2.35)) e.nombre ??= nombrar(e);
     for (const f of cielo.figuras) {
-      if (f.hechos.roja) f.hechos.roja.nombre ??= cielo.nombrar();
-      if (f.hechos.brilla) f.clara.nombre ??= cielo.nombrar();
+      if (f.hechos.roja) f.hechos.roja.nombre ??= nombrar(f.hechos.roja);
+      if (f.hechos.brilla) f.clara.nombre ??= nombrar(f.clara);
     }
   }
 
@@ -304,16 +362,39 @@
     const pareja = (a, b) => `${Math.min(a.i, b.i)}-${Math.max(a.i, b.i)}`;
     const primero = f => (f.hechos.polar ? 2 : 0) + (f.hechos.brilla ? 1 : 0);
 
+    const datos = (f, hecho, o) => {
+      const k = {
+        sitio: cielo.nombre, pueblo: cielo.pueblo, lunas: cielo.lunas.length, franja: cielo.franja, altura: f.altura, estacion: OC.estacion(A.nochePara(f.ra, 24)),
+        estrella: (hecho === "polar" ? f.estrellas.find(e => e.polar) : hecho === "roja" ? f.hechos.roja : f.clara).nombre
+      };
+      if (o) { k.distancia = A.angulo(o.centro, f.centro) / G; k.punos = Math.round(k.distancia / 10); k.horas = horasDetras(f, o); }
+      if (hecho === "sola") k.distancia = f.hechos.sola;
+      return k;
+    };
+    const escribe = (f, { hecho, o, k, l }) => {
+      dichas.set(l, (dichas.get(l) ?? 0) + 1);
+      veces[hecho] = (veces[hecho] ?? 0) + 1;
+      if (o) parejas.add(pareja(f, o));
+      f.hecho = hecho; f.otra = o?.i ?? null; f.plantilla = l;
+      f.leyenda = l[3](f.corto, o?.nombre, k);
+      f.explica = OC.EXPLICA[hecho](f.corto, o?.nombre, k);
+      f.epoca = f.hechos.siempre ? null : OC.estacion(A.nochePara(f.ra, 24));
+    };
+
+    // En los pueblos de una misma gente se cuenta lo mismo, mientras desde allí siga siendo verdad.
+    for (const f of cielo.figuras) {
+      if (!f.de) continue;
+      const { hecho, otra, plantilla } = f.de, o = otra == null ? null : cielo.figuras.find(x => x.de.i === otra), dato = f.hechos[hecho];
+      if (hecho !== "estacion" && !(otra == null ? dato : Array.isArray(dato) && dato.includes(o))) continue;
+      const k = datos(f, hecho, o);
+      if (!plantilla[4] || plantilla[4](k)) escribe(f, { hecho, o, k, l: plantilla });
+    }
+
     for (const f of dado.baraja(cielo.figuras).sort((a, b) => primero(b) - primero(a))) {
+      if (f.leyenda) continue;
       const opciones = [];
-      const mejorAño = A.nochePara(f.ra, 24);
       const prueba = (hecho, o) => {
-        const k = {
-          sitio: cielo.nombre, pueblo: cielo.pueblo, lunas: cielo.lunas.length, franja: cielo.franja, altura: f.altura, estacion: OC.estacion(mejorAño),
-          estrella: (hecho === "polar" ? f.estrellas.find(e => e.polar) : hecho === "roja" ? f.hechos.roja : f.clara).nombre
-        };
-        if (o) { k.distancia = A.angulo(o.centro, f.centro) / G; k.punos = Math.round(k.distancia / 10); k.horas = horasDetras(f, o); }
-        if (hecho === "sola") k.distancia = f.hechos.sola;
+        const k = datos(f, hecho, o);
         const [interes, tope] = INTERES[hecho];
         if ((veces[hecho] ?? 0) >= tope || (o && parejas.has(pareja(f, o)))) return;
         for (const l of OC.leyendasPara(hecho, f.corto, o?.nombre, k)) opciones.push({ hecho, o, k, l, interes });
@@ -328,14 +409,7 @@
       const usos = Math.min(...opciones.map(x => dichas.get(x.l) ?? 0));
       const nuevas = opciones.filter(x => (dichas.get(x.l) ?? 0) === usos), porHecho = {};
       for (const x of nuevas) porHecho[x.hecho] = (porHecho[x.hecho] ?? 0) + 1;
-      const x = dado.pesa(nuevas, y => y.interes / porHecho[y.hecho]);
-      dichas.set(x.l, usos + 1);
-      veces[x.hecho] = (veces[x.hecho] ?? 0) + 1;
-      if (x.o) parejas.add(pareja(f, x.o));
-      f.hecho = x.hecho; f.otra = x.o?.i ?? null;
-      f.leyenda = x.l[3](f.corto, x.o?.nombre, x.k);
-      f.explica = OC.EXPLICA[x.hecho](f.corto, x.o?.nombre, x.k);
-      f.epoca = f.hechos.siempre ? null : OC.estacion(mejorAño);
+      escribe(f, dado.pesa(nuevas, y => y.interes / porHecho[y.hecho]));
     }
     avisos(dado, cielo);
   }
@@ -353,11 +427,11 @@
   /* ---- Resumen ---- */
 
   OC.resumen = function resumen(cielo) {
-    const n = cielo.figuras.length, [una, ...mas] = cielo.lunas.map(l => l.nombre), ultima = mas.pop();
+    const n = cielo.figuras.length, lunas = cielo.lunas.map(l => l.nombre);
     const polar = cielo.estrellas.find(e => e.polar);
     return [
-      `${n} constelaciones, nombradas por ${OC.GENTES[cielo.pueblo].gente}.`,
-      !una ? "No tiene luna." : !ultima ? `Una luna, ${una}.` : `${mas.length ? "Tres" : "Dos"} lunas: ${[una, ...mas].join(", ")} y ${ultima}.`,
+      `${n} constelaciones, nombradas por los ${cielo.gente.nombre}, ${OC.GENTES[cielo.gente.tipo].gente}.`,
+      !lunas.length ? "No tiene luna." : lunas.length === 1 ? `Una luna, ${lunas[0]}.` : `${lunas.length === 3 ? "Tres" : "Dos"} lunas: ${OC.lista(lunas)}.`,
       polar ? `${polar.nombre} señala el norte.` : "Ninguna estrella señala el norte."
     ].join(" ");
   };

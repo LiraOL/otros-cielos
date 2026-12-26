@@ -16,12 +16,14 @@
   // Lo que no debe salir por casualidad en el nombre de una estrella.
   const MAL = /put|cul|cac|pene|mierd|poll|tet|tont|naz|negr|moro|sida|jod|foll|verg|zorr|maric|gay|pich|pij|choch|cag|mea|kkk|tits|cunt|fuck|shit|anal|^ano|ano$|^pis$|^pis|hitl|sudac/;
 
-  OC.lengua = function lengua(clave) {
-    const dado = OC.azar(clave, "lengua");
+  /** Una lengua por clave. Con `canal`, otras palabras de la misma lengua. */
+  OC.lengua = function lengua(clave, canal) {
+    let dado = OC.azar(clave, "lengua");
     const habla = dado.elige(HABLAS);
     const principios = dado.baraja(habla.p).slice(0, Math.max(5, Math.ceil(habla.p.length * 0.7)));
     const vocales = dado.baraja(habla.v).slice(0, Math.max(3, habla.v.length - 1));
     const dichos = new Set();
+    if (canal) dado = OC.azar(`${clave}|${canal}`, "lengua");
 
     return function nombre() {
       for (;;) {
@@ -40,6 +42,12 @@
     };
   };
 
+  /** Cómo se llama a sí misma una gente. Vale igual para una persona que para todas: los vehad. */
+  OC.gentilicio = function gentilicio(clave) {
+    const nombre = OC.lengua(clave, "gente");
+    for (;;) { const n = nombre(); if (n.length <= 7 && !/s$/.test(n)) return n.toLowerCase(); }
+  };
+
   /* ---- Sitios ---- */
 
   // Lo que el nombre deja adivinar del lugar: Puerto Ciego tiene mar y Valdehielo, nieve.
@@ -52,7 +60,8 @@
     ["llano", /campo|\bllan[ou]|vega\b|prader|estepa|dehesa|\beras?\b|field/]
   ];
   OC.PUEBLOS = PISTAS.map(p => p[0]);
-  OC.pueblo = clave => PISTAS.find(p => p[1].test(clave))?.[0] ?? OC.azar(clave, "pueblo").elige(OC.PUEBLOS);
+  OC.pista = clave => PISTAS.find(p => p[1].test(clave))?.[0] ?? null;
+  OC.pueblo = clave => OC.pista(clave) ?? OC.azar(clave, "pueblo").elige(OC.PUEBLOS);
 
   const SITIOS = [["Vado", 0], ["Puerto", 0], ["Valle", 0], ["Monte", 0], ["Pozo", 0], ["Molino", 0], ["Cerro", 0], ["Páramo", 0], ["Faro", 0],
     ["Bosque", 0], ["Campo", 0], ["Torre", 1], ["Fuente", 1], ["Peña", 1], ["Ribera", 1], ["Villa", 1], ["Cala", 1], ["Laguna", 1], ["Isla", 1],
