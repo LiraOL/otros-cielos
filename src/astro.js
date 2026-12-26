@@ -33,7 +33,7 @@
     return v => { const z = A.punto(v, c); return [-A.punto(v, este) / z, A.punto(v, norte) / z]; };
   };
 
-  /** Sol: la noche del año (0 a 1, desde el equinoccio de primavera) dice dónde está. */
+  /** Sol: la parte del año que ha pasado desde el equinoccio de primavera (0 a 1) dice dónde está. */
   A.INCLINACION = 23 * G;
   A.ecliptica = lon => {
     const y = Math.sin(lon), e = A.INCLINACION;
@@ -41,10 +41,11 @@
   };
   A.sol = año => TAU * año;
 
+  // Un calendario puede empezar en otra estación. `desde` es la parte del año solar que ya ha pasado la primera noche.
   /** Ascensión recta que pasa por el sur a esa hora (24 = medianoche; de 19 a 29 es de noche). */
-  A.tiempoSideral = (año, hora) => A.sol(año) + Math.PI + TAU * (hora - 24) / 24;
+  A.tiempoSideral = (año, hora, desde = 0) => A.sol(año + desde) + Math.PI + TAU * (hora - 24) / 24;
   /** Al revés: qué noche del año hace falta para tener ese tiempo sideral a esa hora. */
-  A.nochePara = (ts, hora) => ((ts - Math.PI - TAU * (hora - 24) / 24) / TAU % 1 + 1) % 1;
+  A.nochePara = (ts, hora, desde = 0) => { const n = ((ts - Math.PI - TAU * (hora - 24) / 24) / TAU % 1 + 1) % 1; return desde ? (n + 1 - desde) % 1 : n; };
 
   /** Matriz de ecuatoriales a [este, norte, arriba]. */
   A.aHorizonte = (ts, lat) => {

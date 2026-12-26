@@ -1,13 +1,12 @@
 // Los mundos: la tierra, las gentes, los errantes, el almanaque, la noche contada y el libro.
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict");
-const OC = require("./carga.js"), { leyenda, frase } = require("./verdades.js"), A = OC.astro, T = OC.tierra, { G, TAU } = A;
+const OC = require("./carga.js"), { leyenda, frase, suceso, alto } = require("./verdades.js"), A = OC.astro, T = OC.tierra, { G, TAU } = A;
 
 let n = 11;
 const r = () => { n = Math.imul(n, 48271) % 2147483647; return Math.abs(n) / 2147483647; };
 const NOMBRES = [...new Set(["Vadohondo", "Puerto Ciego", "Monte Gris", "Ávila", "東京", "42", "Valdearena", "Valdehielo", ...Array.from({ length: 24 }, () => OC.sitio(r))])];
 const mundos = NOMBRES.map(x => OC.mundo(x)), de = (m, l) => (l.i === 0 ? m.casa : OC.genera(`${l.nombre}, ${m.nombre}`));
-const alto = (c, v, t, h) => A.altura(A.aplica(A.aHorizonte(A.tiempoSideral(t - Math.floor(t), h), c.latitud), v)) / G;
 
 test("«sitio, mundo» se entiende como se escribe", () => {
   assert.deepEqual(OC.parte("Puerto Ciego, Vadohondo"), { sitio: "Puerto Ciego", mundo: "Vadohondo", propio: false });
@@ -76,20 +75,9 @@ test("las leyendas son verdad también lejos de casa", () => {
 test("lo que anuncia el almanaque pasa esa noche y se ve desde allí", () => {
   const vistos = {};
   for (const m of mundos) for (const c of [m.casa, de(m, m.lugares[m.gentes.at(-1).capital])]) for (const ciclo of [-3, 0, 1, 2]) for (const s of OC.sucesos(c, ciclo)) {
-    const donde = `${c.nombre}, año ${ciclo}, noche ${s.noche}: ${s.tipo}`, luna = (l, h = s.hora, t = s.t) => OC.luna(c, l, t, h, true);
+    const donde = `${c.nombre}, año ${ciclo}, noche ${s.noche}: ${s.tipo}`;
     vistos[s.tipo] = (vistos[s.tipo] ?? 0) + 1;
-    assert.ok(s.noche >= 0 && s.noche < c.noches && s.hora >= 19 && s.hora <= 29, donde);
-    switch (s.tipo) {
-      case "eclipse": { const u = luna(s.luna), q = OC.sombra(s.luna, u); assert.ok(u.llena > 0.97, donde); assert.ok(s.entero ? q.cuanto > 0.85 : q.cuanto > 0, `${donde}: ${q.cuanto}`); assert.ok(alto(c, u.v, s.t, s.hora) > 0, donde); break; }
-      case "sol": { const t = ciclo + (s.noche + (s.cuando - 24) / 24) / c.noches, u = luna(s.luna, s.cuando, t); assert.ok(A.angulo(u.v, u.sol) < s.luna.radio + 0.3 * G, `${donde}: ${A.angulo(u.v, u.sol) / G}°`); assert.ok(alto(c, u.sol, s.t, s.cuando) > 0, `${donde}: de noche`); break; }
-      case "juntas": { const p = luna(s.a), q = luna(s.b); assert.ok(Math.abs(A.angulo(p.v, q.v) - s.d) < 0.3 * G, donde); assert.ok(alto(c, p.v, s.t, s.hora) > 5, donde); break; }
-      case "llenas": for (const l of c.lunas) assert.ok(luna(l).llena > 0.85, donde); break;
-      case "oscura": for (const l of c.lunas) assert.ok(luna(l).llena < 0.35, donde); break;
-      case "lluvia": assert.ok(alto(c, s.lluvia.origen, s.t, s.hora) > 5, donde); assert.ok(OC.cae(s.lluvia, c.noches, s.t - ciclo) > 0.8 * s.lluvia.fuerza, donde); break;
-      case "cometa": { const q = OC.cometa(c.cometa, s.t); assert.ok(q && q.m < 4.5, donde); assert.ok(alto(c, q.v, s.t, s.hora) > 5, donde); break; }
-      case "encuentro": { const p = OC.errante(s.a, s.t), q = OC.errante(s.b, s.t); assert.ok(A.angulo(p.v, q.v) < 3.4 * G, donde); assert.ok(alto(c, p.v, s.t, s.hora) > 5, donde); break; }
-      case "vuelve": { const va = d => A.giro(OC.errante(s.a, s.t + (d + 1) / c.noches).lon - OC.errante(s.a, s.t + d / c.noches).lon); assert.ok(va(-5) > 0 && va(4) < 0, donde); break; }
-    }
+    suceso(s, c, ciclo, donde);
   }
   for (const t of ["estacion", "eclipse", "sol", "juntas", "llenas", "oscura", "lluvia", "cometa", "encuentro", "vuelve"]) assert.ok(vistos[t] > 0, `no ha salido ningún «${t}»`);
 });

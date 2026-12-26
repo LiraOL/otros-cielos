@@ -88,7 +88,7 @@
     pon(`<section class="final"><h2>El camino</h2><p>En rojo, por donde se fue. Las líneas de puntos que cruzan el mapa dicen qué estrella pasa justo por encima; las de rayas, dónde empiezan a no ponerse nunca algunas figuras.</p><figure class="ancha mapa">${OC.mapa(mundo, { viaje: libro.recorrido })}</figure></section>`);
     const l = libro.libres;
     if (l.centro && l.estrellas.length > 5) pon(`<section class="final"><h2>Las que quedan</h2><p>Estas ${OC.enLetra(l.estrellas.length, true)} se ven desde ${limpia(casa.nombre)} casi todo el año y no son de nadie. Las líneas y el nombre los pone quien tenga este cuaderno ahora.</p><figure class="ancha">${OC.trozo({ estrellas: l.estrellas }, l.centro.v, { radio: 16 * G, ancho: 640, alto: 560, etiqueta: "Estrellas sin líneas" })}</figure><div class="escribe"></div><div class="escribe"></div></section>`);
-    pon(`<footer class="colofon"><p>Este cuaderno lo ha escrito Otros cielos con el nombre de ${limpia(mundo.nombre)}. Con otro nombre habría salido otro viaje. Las distancias, las fechas, las lunas y los eclipses son los de ese mundo y se pueden comprobar noche por noche.</p></footer></article>`);
+    pon(`<footer class="colofon"><p>Este cuaderno lo ha escrito Otros cielos con ${mundo.ajustes.semilla ? `la semilla «${limpia(mundo.ajustes.semilla)}». Con otra` : `el nombre de ${limpia(mundo.nombre)}. Con otro nombre`} habría salido otro viaje. Las distancias, las fechas, las lunas y los eclipses son los de ese mundo y se pueden comprobar noche por noche.</p></footer></article>`);
     return s.join("\n");
   };
   /** El libro entero en un archivo suelto. */

@@ -14,7 +14,7 @@ En [liraol.github.io/otros-cielos](https://liraol.github.io/otros-cielos/), o de
 
 - **Arrastra** para mirar alrededor y usa la rueda o dos dedos para acercarte. Con el teclado, las flechas, `+` y `-`.
 - **Toca una figura** para leer su leyenda. Si esa noche no se ve, el cielo gira hasta una en que sí. También se pueden tocar las lunas, los planetas y el cometa.
-- **La dirección guarda el sitio.** Quien la abra verá el mismo cielo que tú.
+- **La dirección guarda el sitio.** Quien la abra verá el mismo cielo que tú, con los ajustes que lleve.
 
 ## Las leyendas son verdad
 
@@ -70,8 +70,35 @@ Cada mundo tiene escrito un libro de viaje, *El forro del abrigo*. Alguien hered
 
 El viaje se puede seguir en el mapa y en el almanaque: los caminos, los días, las lunas y los eclipses del libro son los de ese mundo. Son unas tres mil palabras en siete capítulos. Se lee en la página, se descarga o se imprime.
 
+## Ajustarlo a un mundo tuyo
+
+**Ajustar** deja decidir lo que ya se sabe y saca lo demás de la semilla. Los campos vacíos enseñan en gris lo que ha salido.
+
+![El panel de ajustes, con dos lunas a medida: Selene, enorme y blanca, y Roja, pequeña](docs/ajustes.jpg)
+
+| | Qué se puede fijar |
+|---|---|
+| El cielo | Cuántas lunas hay y, de cada una, su nombre, lo que tarda en dar la vuelta, qué noche está llena, su tamaño y su color. Los planetas, el cometa, las lluvias de estrellas, cuántas constelaciones y si una estrella señala el norte |
+| El calendario | El año en que estás, cuántas noches tiene, en qué estación empieza, tus meses con sus días y los días de la semana |
+| La tierra | El pueblo principal, el clima, la latitud, cuánta tierra firme hay, cuántos pueblos, los nombres de los que ya tienes y las gentes o razas |
+
+Para darle a un pueblo del mapa el nombre de uno tuyo, tócalo y pulsa **Cambiarle el nombre**. La costa no se puede dibujar: sale de la semilla.
+
+Cambiar las lunas, los planetas o el calendario no mueve ni una estrella. El clima, la latitud y la tierra firme sí cambian el mapa.
+
+### Volver siempre al mismo
+
+La semilla es un texto cualquiera y, si no pones ninguna, es el propio nombre. Con la misma semilla y los mismos ajustes sale siempre el mismo mundo. Se le puede cambiar el nombre sin que cambie nada más.
+
+**Mis mundos** guarda en el navegador cada mundo con su semilla, sus ajustes y la noche en que lo dejaste. Se pueden descargar en un archivo y cargarlos en otro sitio. La dirección de la página también lo lleva todo:
+
+```
+#Vela Alta, Aldor&semilla=sorani-414&casa=Vela Alta&lunas=2&luna=Selene:30.4:12:enorme,Roja:9:3:chica&era=1492
+```
+
 ## En una partida de rol
 
+- **Tu propio mundo** cabe en los ajustes: sus lunas, su calendario, sus pueblos y sus gentes.
 - **Mapa y carta estelar** se descargan como imagen o SVG, y se imprimen. La carta lleva todas las leyendas detrás.
 - **El almanaque impreso** sirve de calendario de campaña, con las fiestas y las lunas de cada noche.
 - **Una pista puede estar en el cielo.** Dos pueblos que discuten por el nombre de una figura hablan de las mismas estrellas.
@@ -86,6 +113,7 @@ JavaScript sin dependencias ni compilación.
 | Archivo | Qué hace |
 |---|---|
 | `src/azar.js` | Convierte el nombre en números al azar que siempre son los mismos |
+| `src/ajustes.js` | Los ajustes: qué vale en cada uno y cómo se escriben en la dirección |
 | `src/astro.js` | Geometría: dónde está cada cosa a cada hora y desde cada latitud |
 | `src/cielo.js` | Estrellas, lunas y figuras, y los hechos que se ven en ellas |
 | `src/formas.js` | De la forma de una figura a su nombre |
@@ -101,18 +129,19 @@ JavaScript sin dependencias ni compilación.
 | `src/horizonte.js`, `src/mapa.js`, `src/carta.js` | Lo que se dibuja: horizontes, mapa y carta |
 | `src/vista.js` | El cielo en pantalla |
 | `src/app.js`, `src/hojas.js` | Los controles de la página |
+| `src/taller.js` | El panel de ajustes y los mundos guardados |
 
 Las pruebas necesitan Node 22 o posterior:
 
 ```sh
-node --test pruebas/cielo.test.js pruebas/mundo.test.js
+node --test pruebas/cielo.test.js pruebas/mundo.test.js pruebas/ajustes.test.js
 ```
 
-Comprueban, entre otras cosas, que cada leyenda pasa de verdad en su cielo, que cada eclipse anunciado se ve esa noche desde ese pueblo y que a todos los pueblos se puede llegar.
+Comprueban, entre otras cosas, que cada leyenda pasa de verdad en su cielo, que cada eclipse anunciado se ve esa noche desde ese pueblo y que a todos los pueblos se puede llegar. También que todo eso sigue siendo verdad con ajustes puestos al azar.
 
 **Añadir una leyenda** es añadir una línea en `src/leyendas.js`: el hecho que explica, qué clase de figura la protagoniza y el texto. Cambia algunas leyendas, pero no mueve ninguna estrella.
 
-**Cambiar el cielo de todos.** Si se toca cómo se colocan las estrellas, los pueblos o los nombres, quien tenga guardado un sitio encontrará otro. `pruebas/huellas.json` y `pruebas/huellas-mundo.json` lo vigilan; si el cambio es a propósito, se actualizan con `node pruebas/huellas.js`.
+**Cambiar el cielo de todos.** Si se toca cómo se colocan las estrellas, los pueblos o los nombres, quien tenga guardado un sitio encontrará otro. `pruebas/huellas.json`, `pruebas/huellas-mundo.json` y `pruebas/huellas-ajustes.json` lo vigilan; si el cambio es a propósito, se actualizan con `node pruebas/huellas.js`.
 
 ## De dónde sale
 

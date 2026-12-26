@@ -18,7 +18,7 @@
   <input id="nombre" type="text" maxlength="80" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
   <p id="linea-mundo" hidden><label for="mundo">en el mundo de</label> <input id="mundo" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></p>
   <p id="resumen" aria-live="polite"></p>
-  <button type="button" id="otro">Otro sitio</button>
+  <div id="hacer"><button type="button" id="otro">Otro sitio</button><button type="button" id="abre-ajustes" aria-expanded="false" aria-controls="ajustes">Ajustar</button><button type="button" id="abre-guardados" aria-expanded="false" aria-controls="guardados">Mis mundos</button></div>
 </header>
 
 <nav aria-label="Ver">
@@ -39,11 +39,29 @@
   <div class="pasa"><button type="button" id="antes">Anterior</button><button type="button" id="despues">Siguiente</button></div>
 </aside>
 
-<section id="cuaderno" aria-label="Leyendas" hidden>
+<section id="cuaderno" class="panel" aria-label="Leyendas" hidden>
   <button type="button" class="cierra" aria-label="Cerrar">×</button>
   <h2>Leyendas</h2>
   <p id="franja"></p>
   <ol></ol>
+</section>
+
+<section id="ajustes" class="panel" aria-label="Ajustar el mundo" hidden>
+  <button type="button" class="cierra" aria-label="Cerrar">×</button>
+  <h2>Ajustar el mundo</h2>
+  <p>Lo que dejes vacío sale de la semilla. Lo que pongas se queda fijo.</p>
+  <form autocomplete="off"></form>
+</section>
+
+<section id="guardados" class="panel" aria-label="Mis mundos" hidden>
+  <button type="button" class="cierra" aria-label="Cerrar">×</button>
+  <h2>Mis mundos</h2>
+  <p>Cada uno se guarda con su semilla, sus ajustes y la noche que esté puesta, y siempre se vuelve al mismo.</p>
+  <div class="botones"><button type="button" id="guarda" class="fuerte"></button><button type="button" id="guarda-otro">Guardar como otro</button><button type="button" id="copia">Copiar el enlace</button></div>
+  <p class="estado" role="status"></p>
+  <ol></ol>
+  <p class="nota">Están en este navegador. Para usarlos en otro, o por si se borran los datos, descárgalos.</p>
+  <div class="botones"><button type="button" id="baja-mundos">Descargar mis mundos</button><button type="button" id="sube-mundos">Cargar un archivo</button><input type="file" id="archivo" accept=".json,application/json" hidden></div>
 </section>
 
 <section id="cuento" aria-label="La noche contada" hidden>
@@ -79,7 +97,7 @@
 <dialog id="hoja-mapa" class="hoja" aria-label="Mapa del mundo">
   <div class="papel"></div>
   <div class="acciones">
-    <div id="destino" aria-live="polite"><h2></h2><p></p><button type="button" id="viaja">Ver su cielo</button></div>
+    <div id="destino" aria-live="polite"><h2></h2><p></p><button type="button" id="viaja">Ver su cielo</button><button type="button" id="renombra">Cambiarle el nombre</button><form id="llama" hidden><label for="nuevo">Cómo se llama en tu mundo</label><input id="nuevo" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button type="submit">Ponérselo</button></form></div>
     <form id="funda"><label for="pueblo">Buscar un pueblo, o poner uno nuevo</label><input id="pueblo" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"></form>
     <button type="button" class="entero">Ver el mapa entero</button>
     <button type="button" class="tono" aria-pressed="true">Fondo oscuro</button>
@@ -115,6 +133,7 @@
 <script src="src/azar.js"></script>
 <script src="src/astro.js"></script>
 <script src="src/lengua.js"></script>
+<script src="src/ajustes.js"></script>
 <script src="src/formas.js"></script>
 <script src="src/leyendas.js"></script>
 <script src="src/errantes.js"></script>
@@ -131,6 +150,7 @@
 <script src="src/noche.js"></script>
 <script src="src/vista.js"></script>
 <script src="src/app.js"></script>
+<script src="src/taller.js"></script>
 <script src="src/hojas.js"></script>
 </body>
 </html>

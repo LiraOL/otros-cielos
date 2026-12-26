@@ -16,22 +16,26 @@
     return { sitio, mundo: mundo || sitio, propio: !mundo || OC.normaliza(mundo) === OC.normaliza(sitio) };
   };
 
+  /** Lo que distingue a un mundo de los demás: su nombre y sus ajustes, con la semilla entre ellos. */
+  OC.cual = (nombre, ajustes) => OC.normaliza(nombre) + OC.codigo(ajustes);
+
   const hechos = new Map();
-  /** El mundo de un nombre. Se guardan los últimos: hacerlo cuesta más que mirarlo. */
-  OC.mundo = function mundo(nombre) {
-    const clave = OC.normaliza(nombre);
-    if (hechos.has(clave)) return hechos.get(clave);
-    const m = new Mundo(nombre, clave);
-    hechos.set(clave, m);
+  /** El mundo de un nombre, con sus ajustes. Se guardan los últimos: hacerlo cuesta más que mirarlo. */
+  OC.mundo = function mundo(nombre, ajustes) {
+    const cual = OC.cual(nombre, ajustes);
+    if (hechos.has(cual)) return hechos.get(cual);
+    const m = new Mundo(nombre, ajustes);
+    hechos.set(cual, m);
     if (hechos.size > 6) hechos.delete(hechos.keys().next().value);
     return m;
   };
 
   class Mundo {
-    constructor(nombre, clave) {
-      this.nombre = String(nombre).replace(/\s+/g, " ").trim(); this.clave = clave;
-      this.casa = OC.genera(this.nombre);
-      this.tierra = T.haz(clave, { tipo: this.casa.pueblo, lat: this.casa.latitud / G });
+    constructor(nombre, ajustes) {
+      this.nombre = String(nombre).replace(/\s+/g, " ").trim();
+      this.casa = OC.genera(this.nombre, ajustes);
+      this.clave = this.casa.clave; this.ajustes = this.casa.ajustes; this.cual = this.casa.cual;     // la clave sale de la semilla
+      this.tierra = T.haz(this.clave, { tipo: this.casa.pueblo, lat: this.casa.latitud / G, cuanta: this.ajustes.tierra && this.ajustes.tierra / 100 });
       this.#puebla();
       this.añadidos = new Map();
     }
@@ -39,8 +43,8 @@
     /* ---- Dónde vive la gente ---- */
 
     #puebla() {
-      const { tierra: t, casa, clave } = this, dado = OC.azar(clave, "sitios");
-      const lugares = this.lugares = [], nombres = new Set([clave]), usadas = new Set(casa.nombre.split(" ").slice(1));
+      const { tierra: t, casa, clave, ajustes: aj } = this, dado = OC.azar(clave, "sitios");
+      const lugares = this.lugares = [], nombres = new Set([clave, OC.normaliza(casa.nombre)]), usadas = new Set(clave.split(" ").slice(1));       // sin mayúsculas ni tildes: «monte gris» es Monte Gris
       const pon = (celda, tipo, nombre) => {
         const x = celda % W, y = (celda - x) / W;
         const l = { i: lugares.length, celda, x, y, tipo, lat: T.latDe(y), rio: this.#junto(celda, t.rio, 1), lago: this.#junto(celda, t.lago, 2) };
@@ -51,13 +55,13 @@
       pon(t.casa, casa.pueblo, casa.nombre).lat = casa.latitud / G;
 
       // De cada clima, unos cuantos sitios separados. Mejor junto al agua, como en todas partes.
-      const cuantos = { mar: 10, montaña: 5, llano: 6, bosque: 6, desierto: 5, hielo: 4 }, lejos = (c, d) => lugares.every(l => Math.hypot(c % W - l.x, Math.floor(c / W) - l.y) > d);
+      const cuantos = { mar: 10, montaña: 5, llano: 6, bosque: 6, desierto: 5, hielo: 4 }, veces = (aj.pueblos ?? 36) / 36, junta = Math.min(1, 1 / Math.sqrt(veces)), lejos = (c, d) => lugares.every(l => Math.hypot(c % W - l.x, Math.floor(c / W) - l.y) > d);
       for (const [tipo, n] of Object.entries(cuantos)) {
         const vale = [];
         for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W); if (x > 9 && x < W - 10 && y > 6 && y < H - 9 && T.es(t, i, tipo)) vale.push(i); }
-        for (let k = tipo === casa.pueblo ? 1 : 0, vueltas = 0; k < n && vueltas < 500 && vale.length; vueltas++) {
+        for (let k = tipo === casa.pueblo ? 1 : 0, vueltas = 0; k < Math.max(1, Math.round(n * veces)) && vueltas < 500 * Math.max(1, veces) && vale.length; vueltas++) {
           const c = dado.elige(vale);
-          if (!lejos(c, vueltas < 300 ? 17 : 12)) continue;
+          if (!lejos(c, (vueltas < 300 ? 17 : 12) * junta)) continue;
           if (tipo !== "mar" && vueltas < 90 && !this.#junto(c, t.rio, 1) && !this.#junto(c, t.lago, 2)) continue;
           pon(c, tipo); k++;
         }
@@ -73,8 +77,30 @@
       }
       const costa = lugares.filter(l => l.tipo === "mar" && !l.capital);     // y otra gente de mar, en la otra punta
       if (costa.length > 3) { const l = costa.reduce((a, b) => (separa(b) > separa(a) ? b : a)); if (separa(l) > 40) capital(l); }
-      for (const g of gentes) g.nombre = OC.gentilicio(g.clave);
+      for (const g of gentes) g.nombre = aj.gentes?.[g.i] || OC.gentilicio(g.clave);
       for (const l of lugares) l.gente = this.#suya(l);
+      if (aj.nombres) this.#renombra(aj.nombres);
+    }
+
+    /**
+     * Los nombres que ya se traían. «Vado Alto@12» es para el sitio 12; si no se dice, se le busca
+     * uno que le vaya: siempre el mismo, y sin mover a los que estaban antes en la lista.
+     */
+    #renombra(pide) {
+      const libres = new Set(this.lugares.slice(1)), pon = (l, nombre) => { l.raiz = l.clave; l.antes = l.nombre; l.nombre = nombre; l.clave = OC.normaliza(nombre); l.puesto = true; libres.delete(l); };
+      const quiere = pide.map(t => { const m = /^(.*?)(?:@(\d+))?$/.exec(t); return { nombre: m[1].trim(), en: m[2] && +m[2] }; }).filter((q, i, l) => {
+        const clave = OC.normaliza(q.nombre); return clave && clave !== this.lugares[0].clave && l.findIndex(o => OC.normaliza(o.nombre) === clave) === i;
+      });
+      for (const q of quiere) if (libres.has(this.lugares[q.en])) { pon(this.lugares[q.en], q.nombre); q.hecho = true; }
+      for (const q of quiere) {
+        if (q.hecho || !libres.size) continue;
+        const clave = OC.normaliza(q.nombre), pista = OC.pista(clave), dado = OC.azar(`${this.clave}|${clave}`, "nombre puesto"), turno = this.lugares.map(() => dado.r());
+        const nota = l => (l.clave === clave ? 9 : 0) + (pista ? l.tipo === pista ? 2 : 0 : 2) + turno[l.i];
+        pon([...libres].reduce((a, b) => (nota(b) > nota(a) ? b : a)), q.nombre);
+      }
+      // Si un nombre puesto ya lo tenía otro sitio, ese otro se queda con el que ha sobrado.
+      const puestos = new Map(this.lugares.filter(l => l.puesto).map(l => [l.clave, l]));
+      for (const l of libres) for (let ya; (ya = puestos.get(l.clave));) { l.raiz ??= l.clave; l.nombre = ya.antes; l.clave = ya.raiz; }
     }
 
     #junto(celda, capa, d) {
@@ -86,6 +112,12 @@
     #suya(l) {
       const coste = g => { const c = this.lugares[g.capital]; return c === l ? -1 : Math.hypot(c.x - l.x, (c.y - l.y) * 1.25) * (g.tipo === l.tipo ? 0.5 : 1); };
       return this.gentes.reduce((a, b) => (coste(b) < coste(a) ? b : a)).i;
+    }
+
+    /** Los nombres puestos, cada uno con el sitio que le ha tocado: así ya no se mueven. */
+    get puestos() {
+      const suelto = n => OC.normaliza(n.replace(/@\d+$/, "")), hay = this.lugares.filter(l => l.puesto);
+      return [...hay.map(l => `${l.nombre}@${l.i}`), ...(this.ajustes.nombres ?? []).filter(n => !hay.some(l => l.clave === suelto(n)))];
     }
 
     /** Un sitio por su nombre. Si no está en el mapa, se le busca un hueco: siempre el mismo. */
@@ -246,8 +278,8 @@
         resto = x < 0.6 ? dado.elige(COMO)[g === "f" ? 1 : 0] : dado.elige(DEQUE); nombre = `${p} ${resto}`;
       }
       const clave = OC.normaliza(nombre), pista = OC.pista(clave);
-      if (nombres.has(clave) || (pista && pista !== l.tipo) || (n < 60 && usadas.has(resto))) continue;
-      if (resto) usadas.add(resto);
+      if (nombres.has(clave) || (pista && pista !== l.tipo) || (n < 60 && usadas.has(OC.normaliza(resto)))) continue;
+      if (resto) usadas.add(OC.normaliza(resto));
       return nombre;
     }
   }

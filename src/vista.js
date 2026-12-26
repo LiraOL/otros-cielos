@@ -60,23 +60,25 @@
     altPara(parte) { return 2 * Math.atan((parte - 0.5) * this.H / 2 / this.escala); }
 
     pon(cielo, animado) {
-      const n = cielo.estrellas.length, antes = this.cielo && { pos: this.pos.slice(), mag: this.mag.slice(), man: this.man.slice(), pol: this.pol.slice() };
+      const n = cielo.estrellas.length, eran = this.cielo?.figuras, antes = this.cielo && { pos: this.pos.slice(), mag: this.mag.slice(), man: this.man.slice(), pol: this.pol.slice() };
       this.hacia = { pos: new Float32Array(n * 3), mag: new Float32Array(n), man: new Float32Array(cielo.franja.manchas.length * 3), pol: new Float32Array(cielo.franja.polvo.flat()) };
       cielo.estrellas.forEach((e, i) => { this.hacia.pos.set(e.v, i * 3); this.hacia.mag[i] = e.m; });
       cielo.franja.manchas.forEach((m, i) => this.hacia.man.set(m.v, i * 3));
-      const viaja = antes && this.cielo.claveMundo === cielo.claveMundo;     // mismas estrellas, otra latitud
+      const viaja = antes && this.cielo.claveMundo === cielo.claveMundo && this.cielo.ajustes.polar === cielo.ajustes.polar;     // mismas estrellas, otra latitud
       this.viejo = antes && animado && !this.calma ? { ...antes, tierra: this.tierra, agua: this.cielo.agua, p: this.p, lat: this.lat, viaja } : null;
       this.pos = this.hacia.pos.slice(); this.mag = this.hacia.mag.slice(); this.man = this.hacia.man.slice(); this.pol = this.hacia.pol.slice();
       this.cielo = cielo; this.p = OC.PALETAS[cielo.paleta]; this.tierra = OC.horizonte(cielo); this.elegida = this.encima = null; this.fugaces = [];
       if (!this.viejo) this.lat = cielo.latitud;
-      this.paso = { t: this.viejo ? 0 : 1 }; this.trazo = this.calma ? 1 : 0; this.sucio = true;
+      this.paso = { t: this.viejo ? 0 : 1 }; this.sucio = true;
+      const iguales = viaja && eran.length === cielo.figuras.length && eran.every((f, i) => f.centro.join() === cielo.figuras[i].centro.join());
+      this.trazo = this.calma || iguales ? 1 : 0;           // si son las mismas figuras, no hay que volver a dibujarlas
       const dado = OC.azar(cielo.clave, "aurora");
       this.aurora = cielo.pueblo === "hielo" ? { az: dado.entre(-0.7, 0.7), ancho: dado.entre(0.8, 1.4), onda: OC.ruido(dado, 2, 9, 0.6), luz: OC.ruido(dado, 5, 40, 0.5) } : null;
     }
 
     /* Dónde está cada cosa ahora */
     prepara() {
-      this.ts = A.tiempoSideral(this.año, this.hora);
+      this.ts = A.tiempoSideral(this.año, this.hora, this.cielo.desde);
       this.mh = A.aHorizonte(this.ts, this.lat);
       this.mm = A.mirada(this.az, this.alt);
       this.m = A.porMatriz(this.mm, this.mh);
@@ -85,7 +87,7 @@
     estrella(v) { return this.aPantalla(A.aplica(this.m, v)); }
     punto(az, alt) { return this.aPantalla(A.aplica(this.mm, [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)])); }
     suelo(az) { const h = this.tierra.capas.at(-1).h, i = Math.round(az / TAU * PASOS) % PASOS; return Math.max(0, h[i]); }
-    horizontales(v, año = this.año, hora = this.hora) { const h = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora), this.cielo.latitud), v); return { az: A.acimut(h), alt: A.altura(h) }; }
+    horizontales(v, año = this.año, hora = this.hora) { const h = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora, this.cielo.desde), this.cielo.latitud), v); return { az: A.acimut(h), alt: A.altura(h) }; }
 
     /* ---- Moverse ---- */
 
@@ -109,7 +111,7 @@
       const { cielo } = this, alt = this.altPara(0.8), hora = 23, ancho = Math.min(1.1, this.fov * 0.62 * Math.sqrt(this.W / this.H));
       let mejor = null;
       for (let n = 0; n < 24; n++) {
-        const año = n / 24, mh = A.aHorizonte(A.tiempoSideral(año, hora), cielo.latitud);
+        const año = n / 24, mh = A.aHorizonte(A.tiempoSideral(año, hora, cielo.desde), cielo.latitud);
         const figs = cielo.figuras.map(f => ({ h: A.aplica(mh, f.centro), v: f.hechos.brilla ? 2.4 : f.clara.m < 2 ? 1.4 : 1 }));
         const lunas = cielo.lunas.map(l => { const u = OC.luna(cielo, l, this.ciclo + año, hora); return { h: A.aplica(mh, u.v), u, l }; });
         const claro = lunas.reduce((s, { h, u, l }) => s + (h[2] > 0 ? u.llena * l.radio / G : 0), 0);
@@ -135,7 +137,7 @@
       const alta = v => this.horizontales(v).alt > 14 * G;
       if (!alta(f.centro) || (otra && !alta(otra.centro))) {
         donde.hora = 24;
-        donde.año = OC.mejorNoche({ ra: A.ra(centro) });
+        donde.año = OC.mejorNoche({ ra: A.ra(centro) }, this.cielo);
       }
       const h = this.horizontales(centro, donde.año ?? this.año, donde.hora ?? this.hora);
       // Se mira un poco por debajo para que quede en la parte libre de la pantalla.

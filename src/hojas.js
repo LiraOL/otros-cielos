@@ -102,12 +102,23 @@
     const polo = l.lat - aqui.lat; if (l !== aqui && Math.abs(polo) >= 3) frases.push(`Allí el polo está ${polo > 0 ? "más alto" : "más bajo"} y se ven otras estrellas ${polo > 0 ? "dar la vuelta entera" : "por el sur"}.`);
     caja.querySelector("p").textContent = frases.join(" ");
     $("viaja").hidden = l === aqui;
+    $("llama").hidden = true; $("renombra").hidden = l.i < 0;
     ponMapa();
     if (centra) { const [x, y] = sitioEn(l); lupa.centra(x, y); }
   }
   /** Dónde cae un sitio en el dibujo: se lo preguntamos al dibujo. */
   const sitioEn = l => { const c = HOJAS.mapa.papel.querySelector(`[data-sitio="${lugares().indexOf(l)}"] circle`); return [+c.getAttribute("cx"), +c.getAttribute("cy")]; };
   $("viaja").addEventListener("click", () => { HOJAS.mapa.h.close(); pagina.viaja(elegido, pagina.mundo); });
+  /** Ponerle a un pueblo el nombre que ya tenía en el mundo de quien mira. Se guarda con los ajustes. */
+  $("renombra").addEventListener("click", () => { $("renombra").hidden = true; $("llama").hidden = false; $("nuevo").value = elegido.nombre; $("nuevo").focus(); $("nuevo").select(); });
+  $("llama").addEventListener("submit", e => {
+    e.preventDefault(); const { mundo, cielo } = pagina, { i } = elegido, nombre = $("nuevo").value.replace(/[,@]/g, " ").replace(/\s+/g, " ").trim(), aqui = mundo.lugar(cielo.nombre).i, a = mundo.ajustes;
+    const nuevos = i === 0 ? { ...a, casa: OC.normaliza(nombre) === OC.normaliza(mundo.nombre) ? "" : nombre }
+      : { ...a, nombres: [...mundo.puestos.filter(n => !n.endsWith(`@${i}`)), ...(nombre ? [`${nombre}@${i}`] : [])] };
+    const otro = OC.mundo(mundo.nombre, nuevos);
+    pagina.pon(aqui > 0 ? `${otro.lugares[aqui].nombre}, ${otro.nombre}` : aqui === 0 ? otro.nombre : `${cielo.nombre}, ${otro.nombre}`, { ajustes: nuevos }); pagina.enlaza();
+    señala(pagina.mundo.lugares[i]);
+  });
   $("funda").addEventListener("submit", e => {
     e.preventDefault(); const n = $("pueblo").value.replace(/,/g, " ").replace(/\s+/g, " ").trim(); if (!n) return;
     const { mundo } = pagina, l = mundo.lugar(n); $("pueblo").value = "";
@@ -120,10 +131,10 @@
 
   let ciclo = 0;
   function almanaque(paraPapel) {
-    const { cielo, vista } = pagina, caja = document.createElement("div"), hoy = Math.round(vista.año * cielo.noches) % cielo.noches, { dias, luces } = OC.semana(cielo);
+    const { cielo, vista } = pagina, caja = document.createElement("div"), hoy = Math.round(vista.año * cielo.noches) % cielo.noches, { dias, luces, puesta } = OC.semana(cielo);
     caja.className = "almanaque";
     caja.append(nodo("h2", "", `Almanaque de ${cielo.nombre}`), nodo("p", "año", `Año ${cielo.añoCero + ciclo}`));
-    caja.append(nodo("p", "", `El año tiene ${cielo.noches} noches y empieza en primavera. Cada mes se llama como la figura que manda a medianoche. La semana tiene ${OC.enLetra(dias.length)} días: ${OC.lista(dias)}. ${luces === dias.length ? "Hay uno por cada luz que se mueve en el cielo." : `Los primeros son las ${OC.enLetra(luces, true)} luces que se mueven en el cielo. Los demás se pusieron para poder descansar.`}`));
+    caja.append(nodo("p", "", `El año tiene ${cielo.noches} noches y empieza en ${OC.EMPIEZA[cielo.desde * 4]}. ${cielo.ajustes.meses ? "" : "Cada mes se llama como la figura que manda a medianoche. "}La semana tiene ${OC.enLetra(dias.length)} días: ${OC.lista(dias)}. ${puesta ? "" : luces === dias.length ? "Hay uno por cada luz que se mueve en el cielo." : `Los primeros son las ${OC.enLetra(luces, true)} luces que se mueven en el cielo. Los demás se pusieron para poder descansar.`}`));
     const meses = nodo("div", "meses", "");
     for (const m of OC.meses(cielo)) { const f = document.createElement("figure"); f.append(nodo("figcaption", "", m.nombre[0].toUpperCase() + m.nombre.slice(1)), deHtml(OC.mesEnSvg(cielo, ciclo, m, { hoy: !paraPapel && ciclo === vista.ciclo ? hoy : -1 }))); meses.append(f); }
     caja.append(meses);

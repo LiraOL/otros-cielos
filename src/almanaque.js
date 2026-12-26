@@ -2,7 +2,8 @@
 //
 // Nada está puesto a ojo. Los meses llevan el nombre de la figura que manda a medianoche, la
 // semana tiene un día por cada luz que se mueve en el cielo y las fiestas caen donde cae lo
-// que celebran. Moviendo la noche hasta ese día se ve.
+// que celebran. Moviendo la noche hasta ese día se ve. Quien ya tenga un calendario puede poner
+// en los ajustes los nombres de sus meses y de sus días; las fiestas siguen cayendo donde caen.
 (function (OC) {
   "use strict";
   const A = OC.astro, { TAU, G } = A;
@@ -11,12 +12,13 @@
 
   OC.meses = function meses(cielo) {
     if (cielo.misMeses) return cielo.misMeses;
+    if (cielo.ajustes.meses) { let d = 0; return cielo.misMeses = cielo.ajustes.meses.map((m, i) => ({ i, desde: d, hasta: d += m.dias, nombre: m.nombre, puesto: true })); }
     const N = cielo.noches, luna = cielo.lunas[0]?.periodo;
     const largo = luna ? [1, 2, 3].map(k => k * luna).reduce((a, b) => (Math.abs(b - 30) < Math.abs(a - 30) ? b : a)) : 30;
-    const n = Math.max(8, Math.min(16, Math.round(N / largo))), usadas = new Set(), lista = [];
+    const n = Math.min(cielo.figuras.length, Math.max(8, Math.min(16, Math.round(N / largo)))), usadas = new Set(), lista = [];
     for (let i = 0; i < n; i++) {
       const desde = Math.round(i * N / n), hasta = Math.round((i + 1) * N / n), medio = (desde + hasta) / 2 / N;
-      const lejos = f => Math.abs(A.giro((OC.mejorNoche(f) - medio) * TAU)) / TAU * N;
+      const lejos = f => Math.abs(A.giro((OC.mejorNoche(f, cielo) - medio) * TAU)) / TAU * N;
       const nota = f => (lejos(f) <= (hasta - desde) / 2 ? 0 : 6 + lejos(f)) + f.clara.m + (f.altura < 25 ? 2 : 0) + (f.hechos.siempre ? 1.5 : 0);
       const f = cielo.figuras.filter(x => !usadas.has(x)).reduce((a, b) => (nota(b) < nota(a) ? b : a));
       usadas.add(f);
@@ -25,17 +27,21 @@
     return cielo.misMeses = lista;
   };
   OC.mesDe = (cielo, noche) => OC.meses(cielo).find(m => noche >= m.desde && noche < m.hasta);
-  /** «el 12 del mes del Oso» */
-  OC.fecha = (cielo, noche) => { const m = OC.mesDe(cielo, noche); return `${noche - m.desde + 1} del ${m.nombre}`; };
+  /** «12 del mes del Oso», «12 de Eleint». Un mes de un solo día es una fiesta: «día de la Luna Alta». */
+  OC.fecha = (cielo, noche) => {
+    const m = OC.mesDe(cielo, noche), d = noche - m.desde + 1;
+    return !m.puesto ? `${d} del ${m.nombre}` : m.hasta - m.desde > 1 ? `${d} de ${m.nombre}` : `día de ${m.nombre}`.replace(/ de El /, " del ").replace(/ de (La|Las|Los) /, (_, a) => ` de ${a.toLowerCase()} `);
+  };
 
   /** Un día por cada luz que se mueve: el sol, las lunas y los errantes. */
   OC.semana = function semana(cielo) {
+    if (cielo.ajustes.semana) return { dias: cielo.ajustes.semana, luces: 0, puesta: true };
     const dias = ["Sol", ...cielo.lunas.map(l => l.nombre), ...cielo.errantes.map(e => e.nombre)], luces = dias.length;
     for (const x of [cielo.franja.nombre, "Nadie", "Norte"]) if (dias.length < 5) dias.push(x);
     return { dias, luces };
   };
   /** «día del Sol», «día de Fefe», «día de la Estela» */
-  OC.diaDe = (cielo, dia) => (dia === "Sol" ? "día del Sol" : dia === "Norte" ? "día del Norte" : dia === "Nadie" ? "día de nadie" : `día de ${dia === cielo.franja.nombre ? cielo.franja.el : dia}`).replace(" de el ", " del ");
+  OC.diaDe = (cielo, dia) => (cielo.ajustes.semana ? dia : dia === "Sol" ? "día del Sol" : dia === "Norte" ? "día del Norte" : dia === "Nadie" ? "día de nadie" : `día de ${dia === cielo.franja.nombre ? cielo.franja.el : dia}`).replace(" de el ", " del ");
   OC.diaSemana = (cielo, ciclo, noche) => { const n = OC.semana(cielo).dias.length; return (((ciclo * cielo.noches + noche) % n) + n) % n; };
 
   const hora = h => { const m = Math.round(h * 12) * 5; return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`; };
@@ -69,6 +75,11 @@
       ["La Vendimia", "El día y la noche duran lo mismo. Se pisa la uva, y en tres días nadie lleva los pies limpios."],
       ["Las Migas", "Es la noche más larga. Se hacen migas para toda la calle y se cuentan mentiras hasta que amanece."]]
   };
+  /** La fiesta de cada estación, con el año nuevo donde lo ponga el calendario. */
+  function deEstacion(cielo, i) {
+    const [nombre, texto] = ESTACION[cielo.pueblo][i], sin = texto.replace(/^Empieza el año\. /, "");
+    return [nombre, i / 4 === cielo.desde ? `Empieza el año. ${sin}` : i ? sin : `Se acaba el invierno. ${sin}`];
+  }
   const ROJA = {
     mar: "Nadie sale a pescar. Dicen que esa noche es el mar quien mira.", montaña: "Se encierra a las cabras, que se ponen tontas.",
     desierto: "Las caravanas paran donde estén y esperan a que se le pase.", bosque: "Se tapan los pozos para que no se tiña el agua.",
@@ -114,7 +125,7 @@
     for (const s of OC.sucesos(cielo, ciclo)) {
       const k = { luna: s.luna?.nombre, hora: hora(s.cuando ?? s.hora), a: s.a?.nombre, b: s.b?.nombre, ab: s.b && OC.lista([s.a.nombre, s.b.nombre]), roja: ROJA[tipo] };
       switch (s.tipo) {
-        case "estacion": pon(s, ...ESTACION[tipo][s.i], true); break;
+        case "estacion": pon(s, ...deEstacion(cielo, s.i), true); break;
         case "eclipse": { const ya = veces[`luna ${k.luna}`]; if (s.entero) veces[`luna ${k.luna}`] = true;
           pon(s, s.entero ? "Luna roja" : "Luna mordida", turno(!s.entero ? "mordida" : ya ? "otraVez" : "eclipse")(k), s.entero && !(veces.rojas = (veces.rojas ?? 0) + 1, veces.rojas > 1)); break; }
         case "sol": pon(s, s.entero ? "Noche a mediodía" : "Sol mordido", turno(s.entero ? "sol" : "solMordido")(k), s.entero && !(veces.soles = (veces.soles ?? 0) + 1, veces.soles > 1)); break;
@@ -131,7 +142,7 @@
       }
     }
     // Las fiestas del pueblo son cuando su figura pasa por encima de los tejados.
-    const alta = cielo.figuras.reduce((a, b) => (b.altura > a.altura ? b : a)), noche = Math.floor(OC.mejorNoche(alta) * cielo.noches) % cielo.noches;
+    const alta = cielo.figuras.reduce((a, b) => (b.altura > a.altura ? b : a)), noche = Math.floor(OC.mejorNoche(alta, cielo) * cielo.noches) % cielo.noches;
     lista.push({ noche, hora: 24, tipo: "local", nombre: `Fiestas de ${cielo.nombre}`, texto: `${alta.corto.El} pasa justo por encima de los tejados. ${LOCAL[tipo]}`, grande: true, f: alta });
     lista.sort((a, b) => a.noche - b.noche || a.hora - b.hora);
     cache.set(ciclo, lista);
@@ -162,7 +173,8 @@
     const clase = {}, elegidas = notas.sort((a, b) => b.valor - a.valor || b.ciclo - a.ciclo).filter(n => (clase[n.s.tipo] = (clase[n.s.tipo] ?? 0) + 1) <= 2).slice(0, 7).sort((a, b) => a.ciclo - b.ciclo);
     elegidas.forEach((n, i) => { n.año = cielo.añoCero + n.ciclo; if (i % 2 === 0) n.texto += ` ${finales.pop()}`; });
     let vuelve = null;
-    for (let y = Math.max(0, ciclo); y < 100 && !vuelve; y++) { const s = OC.sucesos(cielo, y).find(x => x.tipo === "cometa"); if (s) vuelve = { ciclo: y, año: cielo.añoCero + y, noche: s.noche, hora: s.hora }; }
+    const hoy = Math.max(0, ciclo);          // solo puede verse en los años de alrededor de cada vuelta
+    for (const v of OC.vueltas(cielo.cometa, hoy - 2, hoy + 1100)) for (let y = Math.max(hoy, Math.floor(v - 1.2)); y <= v + 1.2 && !vuelve; y++) { const s = OC.sucesos(cielo, y).find(x => x.tipo === "cometa"); if (s) vuelve = { ciclo: y, año: cielo.añoCero + y, noche: s.noche, hora: s.hora }; }
     return { notas: elegidas, vuelve };
   };
 
@@ -177,7 +189,7 @@
   };
   OC.mesEnSvg = function mesEnSvg(cielo, ciclo, mes, { hoy = -1 } = {}) {
     const { dias } = OC.semana(cielo), n = dias.length, C = 42, F = cielo.lunas.length ? 40 : 28, primero = OC.diaSemana(cielo, ciclo, mes.desde), filas = Math.ceil((primero + mes.hasta - mes.desde) / n), fiestas = OC.fiestas(cielo, ciclo), s = [];
-    const T = 20, an = n * C, al = T + filas * F, r = cielo.lunas.length > 2 ? 4.6 : cielo.lunas.length > 1 ? 5.6 : 6.6;
+    const T = 20, an = n * C, al = T + filas * F, cuantas = cielo.lunas.length, r = cuantas > 3 ? 19 / cuantas - 0.8 : cuantas > 2 ? 4.6 : cuantas > 1 ? 5.6 : 6.6;
     s.push(`<svg viewBox="0 0 ${an} ${al}" width="${an}" height="${al}" role="group" aria-label="${OC.limpia(mes.nombre)}">`);
     dias.forEach((d, i) => s.push(`<text x="${(i + 0.5) * C}" y="11" text-anchor="middle" class="dia">${OC.limpia(d.length > 6 ? `${d.slice(0, 5)}.` : d)}</text>`));
     for (let noche = mes.desde; noche < mes.hasta; noche++) {

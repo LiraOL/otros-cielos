@@ -28,10 +28,10 @@
 
   /* ---- Relieve y climas ---- */
 
-  function levanta(clave) {
+  function levanta(clave, cuanta) {
     const dado = OC.azar(clave, "tierra"), n = plano(dado), doblez = plano(dado), cresta = plano(dado), lluvia = plano(dado);
     const t = { h: new Float32Array(W * H), clima: new Uint8Array(W * H), humedad: new Float32Array(W * H), frio: new Float32Array(W * H), W, H };
-    const grano = dado.entre(1.9, 2.7) / 100, tierra = dado.entre(0.36, 0.47), abierta = dado.si(0.5);
+    const grano = dado.entre(1.9, 2.7) / 100, suele = dado.entre(0.36, 0.47), tierra = cuanta ?? suele, abierta = dado.si(0.5);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, dx = 13 * doblez(x * 0.021, y * 0.021, 3), dy = 13 * doblez(x * 0.021 + 40, y * 0.021 + 40, 3);
       const base = n((x + dx) * grano, (y + dy) * grano, 6), c = 1 - Math.abs(cresta((x + dx) * 0.017, (y + dy) * 0.017, 4)) * 2.6;
@@ -44,7 +44,7 @@
     const orden = Float32Array.from(t.h).sort(), nivel = orden[Math.floor(W * H * (1 - tierra))];
     const alturas = orden.subarray(Math.floor(W * H * (1 - tierra))), cumbre = alturas[Math.floor(alturas.length * 0.83)];
     for (let i = 0; i < W * H; i++) t.h[i] -= nivel;
-    t.cumbre = cumbre - nivel;
+    t.cumbre = cumbre - nivel; t.parte = tierra;
     isletas(t);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, lat = T.latDe(y), hum = t.humedad[i];
@@ -165,7 +165,7 @@
   T.haz = function haz(clave, casa) {
     let mejor = null;
     for (let intento = 0; intento < 14; intento++) {
-      const t = levanta(`${clave}|${intento}`), fila = Math.round(T.filaDe(casa.lat));
+      const t = levanta(`${clave}|${intento}`, casa.cuanta), fila = Math.round(T.filaDe(casa.lat));
       t.orilla = T.lejania(i => t.h[i] <= 0); t.lago = new Uint8Array(W * H); t.anchura = new Uint8Array(W * H).fill(1);
       const sitios = [];
       for (let y = fila - 1; y <= fila + 1; y++) for (let x = 24; x < W - 24; x++) if (T.es(t, y * W + x, casa.tipo)) sitios.push(y * W + x);

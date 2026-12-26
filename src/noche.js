@@ -17,7 +17,7 @@
 
   OC.noche = function noche(cielo, ciclo, n) {
     const N = cielo.noches, año = n / N, dado = OC.azar(`${cielo.clave}|${ciclo}|${n}`, "noche"), t = ciclo + año, pasos = [];
-    const donde = (v, hora) => { const w = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora), cielo.latitud), v); return { az: A.acimut(w), alt: A.altura(w) }; };
+    const donde = (v, hora) => { const w = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora, cielo.desde), cielo.latitud), v); return { az: A.acimut(w), alt: A.altura(w) }; };
     const pon = (hora, texto, mira, extra) => pasos.push({ hora, texto, ...mira, ...extra });
 
     // Las lunas: cuáles hay, cuándo salen y cuándo se van
@@ -44,7 +44,7 @@
     const puestas = visibles.filter(x => x.sale == null && x.alt(20.4) > 0); let retira = true;
     if (puestas.length > 1) {
       const d = donde(OC.luna(cielo, puestas[0].l, t, 20.4).v, 20.4), primera = puestas.filter(x => x.pone).sort((a, b) => a.pone - b.pone)[0];
-      pon(20.4, `Hay ${puestas.length === 2 ? "dos" : "tres"} lunas en el cielo: ${OC.lista(puestas.map(x => `${x.l.nombre}, ${fase(x.u)}`)).replace(/, (?=[^,]+, [^,]+ y )/g, "; ")}.${primera ? ` La primera en irse será ${primera.l.nombre}, a las ${OC.hora(primera.pone)}.` : " No se irá ninguna hasta el alba."}`, d);
+      pon(20.4, `Hay ${OC.enLetra(puestas.length, true)} lunas en el cielo: ${OC.lista(puestas.map(x => `${x.l.nombre}, ${fase(x.u)}`)).replace(/, (?=[^,]+, [^,]+ y )/g, "; ")}.${primera ? ` La primera en irse será ${primera.l.nombre}, a las ${OC.hora(primera.pone)}.` : " No se irá ninguna hasta el alba."}`, d);
     }
     for (const x of visibles) {
       if (puestas.length > 1 && puestas.includes(x)) continue;
@@ -84,7 +84,7 @@
     // La luz, el alba
     const tierra = OC.horizonte(cielo);
     pon(27.1 + dado.r() * 0.6, dado.elige(LUZ)(cielo.nombre), { az: tierra.luz.a, alt: 14 * G }, { luz: true });
-    const mañana = año < 0.23 || año > 0.77 ? "un pelo más a la izquierda" : año > 0.27 && año < 0.73 ? "un pelo más a la derecha" : "por el mismo sitio";
+    const sol = (año + cielo.desde) % 1, mañana = sol < 0.23 || sol > 0.77 ? "un pelo más a la izquierda" : sol > 0.27 && sol < 0.73 ? "un pelo más a la derecha" : "por el mismo sitio";
     pon(28.95, `Se borran las pequeñas, luego las medianas y al final las que tienen nombre. ${ACABA[cielo.pueblo]} Mañana el sol saldrá ${mañana}.`, { az: Math.PI / 2, alt: 14 * G }, { fin: true });
 
     pasos.sort((a, b) => a.hora - b.hora);

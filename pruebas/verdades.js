@@ -21,11 +21,31 @@ exports.leyenda = (f, c, donde) => {
     case "sola": assert.ok(c.figuras.every(x => x === f || A.angulo(f.centro, x.centro) > 30 * G), donde); break;
   }
   // La mejor noche la pone en lo más alto a medianoche.
-  if (!f.hechos.siempre) assert.ok(Math.abs(A.altura(A.aplica(A.aHorizonte(A.tiempoSideral(OC.mejorNoche(f), 24), c.latitud), f.centro)) / G - max) < 0.5, donde);
+  if (!f.hechos.siempre) assert.ok(Math.abs(A.altura(A.aplica(A.aHorizonte(A.tiempoSideral(OC.mejorNoche(f, c), 24, c.desde), c.latitud), f.centro)) / G - max) < 0.5, donde);
 };
 
 /** Una frase entera: empieza y acaba como toca y no se le ven las costuras. */
 exports.frase = (t, donde) => {
   assert.match(t, /^[A-ZÁÉÍÓÚÑ«—¿¡].*[.»?!…:]$/, `${donde}: ${t}`);
   assert.doesNotMatch(t, /undefined|null|NaN|\[object|  | de el (?!Pueblo)|(?<![A-Za-zÁ-ú])a el |\.\.| ,|\{|\}/, `${donde}: ${t}`);
+};
+
+/** A qué altura está algo en ese momento, en grados. */
+const alto = exports.alto = (c, v, t, h) => A.altura(A.aplica(A.aHorizonte(A.tiempoSideral(t - Math.floor(t), h, c.desde), c.latitud), v)) / G;
+
+/** Que un suceso del almanaque pasa esa noche, a esa hora, y se ve desde allí. */
+exports.suceso = (s, c, ciclo, donde) => {
+  const luna = (l, h = s.hora, t = s.t) => OC.luna(c, l, t, h, true);
+  assert.ok(s.noche >= 0 && s.noche < c.noches && s.hora >= 19 && s.hora <= 29, donde);
+  switch (s.tipo) {
+    case "eclipse": { const u = luna(s.luna), q = OC.sombra(s.luna, u); assert.ok(u.llena > 0.97, donde); assert.ok(s.entero ? q.cuanto > 0.85 : q.cuanto > 0, `${donde}: ${q.cuanto}`); assert.ok(alto(c, u.v, s.t, s.hora) > 0, donde); break; }
+    case "sol": { const t = ciclo + (s.noche + (s.cuando - 24) / 24) / c.noches, u = luna(s.luna, s.cuando, t); assert.ok(A.angulo(u.v, u.sol) < s.luna.radio + 0.3 * G, `${donde}: ${A.angulo(u.v, u.sol) / G}°`); assert.ok(alto(c, u.sol, s.t, s.cuando) > 0, `${donde}: de noche`); break; }
+    case "juntas": { const p = luna(s.a), q = luna(s.b); assert.ok(Math.abs(A.angulo(p.v, q.v) - s.d) < 0.3 * G, donde); assert.ok(alto(c, p.v, s.t, s.hora) > 5, donde); break; }
+    case "llenas": for (const l of c.lunas) assert.ok(luna(l).llena > 0.85, donde); break;
+    case "oscura": for (const l of c.lunas) assert.ok(luna(l).llena < 0.35, donde); break;
+    case "lluvia": assert.ok(alto(c, s.lluvia.origen, s.t, s.hora) > 5, donde); assert.ok(OC.cae(s.lluvia, c.noches, s.t - ciclo) > 0.8 * s.lluvia.fuerza, donde); break;
+    case "cometa": { const q = OC.cometa(c.cometa, s.t); assert.ok(q && q.m < 4.5, donde); assert.ok(alto(c, q.v, s.t, s.hora) > 5, donde); break; }
+    case "encuentro": { const p = OC.errante(s.a, s.t), q = OC.errante(s.b, s.t); assert.ok(A.angulo(p.v, q.v) < 3.4 * G, donde); assert.ok(alto(c, p.v, s.t, s.hora) > 5, donde); break; }
+    case "vuelve": { const va = d => A.giro(OC.errante(s.a, s.t + (d + 1) / c.noches).lon - OC.errante(s.a, s.t + d / c.noches).lon); assert.ok(va(-5) > 0 && va(4) < 0, donde); break; }
+  }
 };

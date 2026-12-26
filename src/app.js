@@ -1,5 +1,5 @@
 // La página: el nombre, los botones, el tiempo y la noche contada. Las hojas (mapa, almanaque,
-// libro y carta) están en hojas.js.
+// libro y carta) están en hojas.js; los ajustes y los mundos guardados, en taller.js.
 (function (OC) {
   "use strict";
   const $ = id => document.getElementById(id), { G } = OC.astro, INICIO = "Vadohondo";
@@ -9,25 +9,26 @@
   const vista = new OC.Vista($("cielo"), { toca, tiempo: diTiempo }), sonido = new OC.Sonido(vista);
   // Los nombres del cielo no se escriben debajo del título ni de los botones.
   let cajas = [];
-  const mide = () => { cajas = [campo, $("linea-mundo"), $("resumen"), $("otro"), document.querySelector("nav"), document.querySelector("body > footer")].map(e => e.getBoundingClientRect()).filter(c => c.width); };
+  const mide = () => { cajas = [campo, $("linea-mundo"), $("resumen"), $("hacer"), document.querySelector("nav"), document.querySelector("body > footer")].map(e => e.getBoundingClientRect()).filter(c => c.width); };
   vista.tapado = (x, y) => !cuento && cajas.some(c => x > c.left - 40 && x < c.right + 40 && y > c.top - 20 && y < c.bottom + 4);
   addEventListener("resize", mide);
 
   /* ---- Un nombre, un cielo ---- */
 
   const nombreEntero = () => (cielo.propio ? cielo.nombre : `${cielo.nombre}, ${cielo.nombreMundo}`);
-  function pon(texto, { escribe = true, animado = true, queda = false } = {}) {
+  /** `ajustes` son los del mundo. Si no se dicen, siguen los que haya. */
+  function pon(texto, { escribe = true, animado = true, queda = false, ajustes = cielo?.ajustes } = {}) {
     const p = OC.parte(texto.slice(0, 90)), sitio = p.sitio.slice(0, 40).trim(), mundo = p.mundo.slice(0, 40).trim();
     if (!sitio) return false;
     const pide = p.propio ? sitio : `${sitio}, ${mundo}`;
-    if (!cielo || nombreEntero() !== pide) {
+    if (!cielo || nombreEntero() !== pide || OC.codigo(cielo.ajustes) !== OC.codigo(ajustes)) {
       const antes = cielo;
-      cielo = OC.genera(pide);
-      const otro = cielo.clave !== antes?.clave, mismoMundo = antes?.claveMundo === cielo.claveMundo;
+      cielo = OC.genera(pide, ajustes);
+      const otro = cielo.clave !== antes?.clave, mismoMundo = antes?.claveMundo === cielo.claveMundo;       // de la misma semilla
       const c = OC.PALETAS[cielo.paleta], raiz = document.documentElement.style;
       for (const k of ["suelo", "tinta", "acento", "lejos"]) raiz.setProperty(`--${k}`, c[k]);
       document.querySelector("meta[name=theme-color]").content = c.alto;
-      document.title = `El cielo de ${pide}`;
+      document.title = `El cielo de ${nombreEntero()}`;
       $("resumen").textContent = OC.resumen(cielo);
       ficha.hidden = true;
       vista.pon(cielo, animado && otro);
@@ -40,7 +41,7 @@
     if (escribe) { campo.value = cielo.nombre; ajusta(campo); }
     campoMundo.value = cielo.nombreMundo; $("linea-mundo").hidden = cielo.propio;
     if (!cielo.propio) ajusta(campoMundo);
-    mide();
+    mide(); pagina.alCambiar();
     return true;
   }
 
@@ -48,8 +49,10 @@
   let giro;
   function coloca(ms) { clearTimeout(giro); giro = setTimeout(() => { if (vista.elegida == null && !cuento) vista.ve({ ...vista.mejorVista(), fov: vista.fov }, 1800); }, ms); }
 
-  const enlaza = (modo = "replaceState") => { if (pedido() !== nombreEntero()) history[modo](null, "", `#${encodeURIComponent(nombreEntero()).replace(/%2C/g, ",")}`); };
-  const pedido = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } };
+  /** La dirección lleva el sitio, el mundo, la semilla y los ajustes: con ella se vuelve siempre al mismo cielo. */
+  const aqui = () => OC.enlace(nombreEntero(), cielo.ajustes), pedido = () => OC.descifra(location.hash);
+  const enlaza = (modo = "replaceState") => { const p = pedido(); if (OC.enlace(p.texto, p.ajustes) !== aqui()) history[modo](null, "", `#${aqui()}`); };
+  const ponPedido = opciones => { const p = pedido(); return pon(p.texto || INICIO, { ...opciones, ajustes: p.ajustes }); };
 
   /** Lo escrito arriba: dentro de un mundo, un nombre sin coma es otro sitio de ese mundo. */
   const escrito = () => { const s = campo.value.trim(), m = campoMundo.value.trim(); return s.includes(",") || $("linea-mundo").hidden || !m ? s : `${s}, ${m}`; };
@@ -63,7 +66,7 @@
   for (const c of [campo, campoMundo]) c.addEventListener("keydown", e => { if (e.key === "Enter") c.blur(); });
   campo.addEventListener("blur", () => { clearTimeout(espera); if (campo.value.trim()) { pon(escrito()); enlaza(); } else { campo.value = cielo.nombre; ajusta(campo); } });
   campoMundo.addEventListener("blur", () => { const m = campoMundo.value.replace(/,/g, " ").trim(); pon(m ? `${cielo.nombre}, ${m}` : cielo.nombre); enlaza(); });
-  addEventListener("hashchange", () => { calla(); pon(pedido() || INICIO); });
+  addEventListener("hashchange", () => { calla(); ponPedido(); });
 
   /** El campo mide lo que mide el nombre, también donde no existe field-sizing. */
   const regla = document.createElement("canvas").getContext("2d");
@@ -75,14 +78,14 @@
 
   $("otro").addEventListener("click", () => {
     let n; do n = OC.sitio(); while (n === cielo.nombre);
-    pon(n); enlaza("pushState");
+    pon(n, { ajustes: {} }); enlaza("pushState");
   });
 
   /** Ir a otro sitio del mismo mundo: las estrellas se quedan y el polo sube o baja. */
-  function viaja(lugar, mundo) { pon(lugar.clave === mundo.clave ? mundo.nombre : `${lugar.nombre}, ${mundo.nombre}`); enlaza("pushState"); }
+  function viaja(lugar, mundo) { pon(lugar.i === 0 ? mundo.nombre : `${lugar.nombre}, ${mundo.nombre}`); enlaza("pushState"); }
 
   /** Una noche concreta. */
-  function aNoche(ciclo, noche, hora = 23, mira = null) {
+  function aNoche(ciclo, noche, hora = 23, mira = null) { clearTimeout(giro);
     vista.corre = false; suelta();
     vista.ve({ ciclo, año: noche / cielo.noches, hora: Math.max(19, Math.min(29, hora)), ...(mira ?? {}) }, 1800);
   }
@@ -96,7 +99,7 @@
     ficha.querySelector(".explica").textContent = explica;
     ficha.querySelector(".pasa").hidden = $("otras").hidden = !figura;
     $("otras").open = false; ficha.scrollTop = 0;
-    ficha.hidden = !cuaderno.hidden;
+    ficha.hidden = paneles.some(p => !p.hidden);
   }
   function elige(i) {
     const f = cielo.figuras[i];
@@ -129,7 +132,7 @@
   // Lo que otras gentes ven en las mismas estrellas. Hay que hacer sus cielos, así que solo si se pide.
   $("otras").addEventListener("toggle", () => {
     if (!$("otras").open || vista.elegida == null) return;
-    const mundo = OC.mundo(cielo.nombreMundo), f = cielo.figuras[vista.elegida], lista = $("otras").querySelector("ul");
+    const { mundo } = pagina, f = cielo.figuras[vista.elegida], lista = $("otras").querySelector("ul");
     lista.replaceChildren(...mundo.otrasMiradas(cielo, f).map(({ gente, figuras }) => {
       const li = document.createElement("li"), mejor = figuras.filter(x => x.comunes > 1)[0];
       if (!mejor) { li.textContent = `Los ${gente.nombre}: nada, estrellas sueltas.`; return li; }
@@ -168,13 +171,15 @@
     }));
     cuaderno.scrollTop = 0;
   }
-  function abre(si) {
-    cuaderno.hidden = !si; $("abre-cuaderno").setAttribute("aria-expanded", String(si));
-    if (si) { ficha.hidden = true; cuaderno.querySelector(".cierra").focus(); cuaderno.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }); }
-    else if (vista.elegida != null) ficha.hidden = false;
+  // Los paneles de la derecha: leyendas, ajustes y mundos guardados. Solo cabe uno.
+  const paneles = ["cuaderno", "ajustes", "guardados"].map($), botonDe = p => $(`abre-${p.id}`);
+  function abre(si, panel = cuaderno) {
+    for (const p of si ? paneles : [panel]) { p.hidden = !si || p !== panel; botonDe(p).setAttribute("aria-expanded", String(!p.hidden)); }
+    if (si) { ficha.hidden = true; panel.querySelector(".cierra").focus({ preventScroll: true }); panel.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "center" }); pagina.alCambiar(); }
+    else if (vista.elegida != null) ficha.hidden = paneles.some(p => !p.hidden);
   }
-  $("abre-cuaderno").addEventListener("click", () => abre(cuaderno.hidden));
-  cuaderno.querySelector(".cierra").addEventListener("click", () => { abre(false); $("abre-cuaderno").focus(); });
+  const cierraPaneles = () => { const p = paneles.find(p => !p.hidden); if (p) { abre(false, p); botonDe(p).focus(); } return !!p; };
+  for (const p of paneles) { botonDe(p).addEventListener("click", () => abre(p.hidden, p)); p.querySelector(".cierra").addEventListener("click", cierraPaneles); }
 
   $("dibujos").addEventListener("click", e => {
     vista.dibujos = !vista.dibujos; e.currentTarget.setAttribute("aria-pressed", String(vista.dibujos));
@@ -187,7 +192,7 @@
       if (e.key === "Escape") calla(); else if (e.key === "ArrowRight") sigue(); else if (e.key === " " && e.target.tagName !== "BUTTON") pausa(); else return;
       e.preventDefault(); return;
     }
-    if (e.key === "Escape") { if (!cuaderno.hidden) abre(false); else if (!ficha.hidden) suelta(); }
+    if (e.key === "Escape" && !cierraPaneles() && !ficha.hidden) suelta();
   }, true);
 
   /* ---- El tiempo ---- */
@@ -199,7 +204,7 @@
     if (document.activeElement !== $("hora") || vista.viaje || vista.corre) $("hora").value = vista.hora;
     if (document.activeElement !== $("noche") || vista.viaje) $("noche").value = noche;
     $("hora").setAttribute("aria-valuetext", $("dice-hora").textContent);
-    $("noche").setAttribute("aria-valuetext", `${$("dice-noche").textContent}, ${OC.estacion(vista.año).nombre}`);
+    $("noche").setAttribute("aria-valuetext", `${$("dice-noche").textContent}, ${OC.estacion(vista.año + cielo.desde).nombre}`);
     $("corre").setAttribute("aria-pressed", String(!!vista.corre));
     if (cuento) $("cuento").querySelector(".hora").textContent = OC.hora(vista.hora);
   }
@@ -219,7 +224,7 @@
   let cuento = null;
   function empieza() {
     const noche = Math.round(vista.año * cielo.noches) % cielo.noches;
-    abre(false); suelta(); vista.corre = false;
+    for (const p of paneles) abre(false, p); suelta(); vista.corre = false;
     cuento = { pasos: OC.noche(cielo, vista.ciclo, noche), i: -1, año: noche / cielo.noches, antes: { fov: vista.fov, dibujos: vista.dibujos }, quieto: false };
     vista.dibujos = true;
     document.body.classList.add("contando"); $("cuento").hidden = false; $("calla").textContent = "Pausa";
@@ -259,6 +264,6 @@
   $("sigue").addEventListener("click", sigue);
   $("acaba").addEventListener("click", calla);
 
-  OC.pagina = { vista, sonido, get cielo() { return cielo; }, get mundo() { return OC.mundo(cielo.nombreMundo); }, viaja, aNoche, elige, entrada, nodo, enlaza };
-  if (!pon(pedido() || INICIO, { animado: false })) pon(INICIO, { animado: false });
+  const pagina = OC.pagina = { vista, sonido, get cielo() { return cielo; }, get mundo() { return OC.mundo(cielo.nombreMundo, cielo.ajustes); }, pon, aqui, viaja, aNoche, elige, entrada, nodo, enlaza, alCambiar() {} };
+  if (!ponPedido({ animado: false })) pon(INICIO, { animado: false });
 })(globalThis.OC ??= {});

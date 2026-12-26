@@ -249,7 +249,7 @@
     if (!orden) orden = { sitios: [0, mejor.g.capital] };
     // La abuela llegó el año del cometa, y de eso hace lo que dura una vida.
     const c = casa.cometa, vueltas = OC.vueltas(c, -170, 0), hace = dado.entre(52, 72);
-    const año = vueltas.reduce((a, b) => (Math.abs(b + hace + 18) < Math.abs(a + hace + 18) ? b : a)), cometa = Math.floor(año);
+    const año = vueltas.length ? vueltas.reduce((a, b) => (Math.abs(b + hace + 18) < Math.abs(a + hace + 18) ? b : a)) : -18 - hace, cometa = Math.floor(año);
     const salida = Math.max(-60, Math.min(0, Math.round(año + hace)));
     return { ...mejor, dado, sitios: orden.sitios, ruta, cometa, pasan: salida - cometa, ciclo: salida, noche: dado.ent(casa.noches) };
   }
@@ -258,7 +258,7 @@
   function horaPara(cielo, noche, centro) {
     let mejor = null;
     for (let h = 20.5; h <= 28; h += 0.5) {
-      const w = A.aplica(A.aHorizonte(A.tiempoSideral(noche / cielo.noches, h), cielo.latitud), centro), alt = A.altura(w) / G;
+      const w = A.aplica(A.aHorizonte(A.tiempoSideral(noche / cielo.noches, h, cielo.desde), cielo.latitud), centro), alt = A.altura(w) / G;
       if (alt > 15 && (!mejor || Math.abs(alt - 25) + Math.abs(h - 23) < mejor.k)) mejor = { k: Math.abs(alt - 25) + Math.abs(h - 23), hora: h, az: A.acimut(w), alt };
     }
     return mejor;
@@ -295,12 +295,12 @@
     if (enCasa.length) lista.push(enCasa[0].f.corto.el);
 
     /* I. La casa */
-    const est = OC.estacion(noche / N).nombre, donde = { mar: "en la lonja", montaña: "en el horno", desierto: "en el pozo", bosque: "en la serrería", hielo: "alrededor de la estufa", llano: "en el molino" }[home.pueblo];
+    const est = OC.estacion(noche / N + home.desde).nombre, donde = { mar: "en la lonja", montaña: "en el horno", desierto: "en el pozo", bosque: "en la serrería", hielo: "alrededor de la estufa", llano: "en el molino" }[home.pueblo];
     caps.push({
       titulo: home.nombre, sub: `${OC.fecha(home, noche)}, año ${home.añoCero + ciclo}`, cielo: home, estampa: { ciclo, noche, hora: 22, az: OC.horizonte(home).luz.a + 0.25 },
       texto: [
         `Mi abuela cosía mal. Se lo decía todo el mundo, y ella contestaba que un botón, una vez cosido, no se acuerda de cómo lo cosieron.`,
-        `Cuando murió repartimos lo que había. La mesa fue para quien tenía sitio, las sartenes para quien tenía hambre y el abrigo para mí, que tenía frío. Era un abrigo de los de antes, pesado, con los bolsillos muy hondos. Había llegado con ella a ${home.nombre} hacía ${letra(p.pasan)} años, el año en que pasó ${home.cometa.nombre}, el cometa. Era lo único que traía.`,
+        `Cuando murió repartimos lo que había. La mesa fue para quien tenía sitio, las sartenes para quien tenía hambre y el abrigo para mí, que tenía frío. Era un abrigo de los de antes, pesado, con los bolsillos muy hondos. Había llegado con ella a ${home.nombre} hacía ${letra(p.pasan)} años${home.cometa ? `, el año en que pasó ${home.cometa.nombre}, el cometa` : ", una noche de lluvia"}. Era lo único que traía.`,
         `Nunca dijo de dónde venía. Si se le preguntaba, decía que de lejos. Si se insistía, que de más lejos.`,
         `El primer invierno se me descosió el forro. Lo solté entero para arreglarlo, lo puse sobre la mesa y por la parte de atrás, la que va contra la tela y no ve nadie, encontré ${n} nudos de hilo blanco unidos con puntadas largas. Estaban muy bien cosidos. Eso fue lo primero que me extrañó.`,
         { forro: "mesa" },
@@ -357,7 +357,7 @@
       if (nueva && queda(NUEVA)) { veces[`e${nueva.i}`] = 1; arriba.push(saca(NUEVA)({ ...k, e: nueva.nombre })); }
       else if (pierde && queda(PERDIDA)) { veces[`x${pierde.i}`] = 1; arriba.push(saca(PERDIDA)({ ...k, f: pierde.corto })); }
       else if (fija && queda(FIJA)) { veces[`x${fija.i}`] = 1; arriba.push(saca(FIJA)({ ...k, f: fija.corto })); }
-      if (i === 1 && home.lunas.length) arriba.push(`A ${home.lunas[0].nombre} la llaman ${cielo.lunas[0].nombre}. Tardé dos noches en caer en que era la misma luna.`);
+      if (i === 1 && home.lunas.length && home.lunas[0].nombre !== cielo.lunas[0].nombre) arriba.push(`A ${home.lunas[0].nombre} la llaman ${cielo.lunas[0].nombre}. Tardé dos noches en caer en que era la misma luna.`);
       if (!veces[cielo.franja.nombre] && cielo.franja.nombre !== home.franja.nombre && queda(FRANJA)) { veces[cielo.franja.nombre] = 1; arriba.push(saca(FRANJA)({ ...k, suya: cielo.franja.el, porque: cielo.franja.porque, nuestra: home.franja.el })); }
       if (arriba.length) texto.push(arriba.join(" "));
 
@@ -436,7 +436,7 @@
         vista ? `Aquella noche la apagó. Salimos a la puerta, a oscuras, y ${f.el} estaba justo donde tenía que estar.` : `Aquella noche la apagó. Salimos a la puerta, a oscuras. ${f.El} no había salido: en esa época va con el sol. Me dijo que daba igual, que sabía dónde estaba.`,
         ...(vista ? [{ estampa: { ...llegada, hora: vista.hora, az: vista.az, marca: p.f, apagada: true } }] : []),
         `A la noche siguiente volvió a encenderla.`, `—Por si viene alguien más —dijo.`, { pausa: true },
-        `Me quedé todo el ${OC.estacion(noche / N).nombre === "primavera" ? "verano" : OC.estacion(noche / N).nombre === "verano" ? "otoño" : OC.estacion(noche / N).nombre === "otoño" ? "invierno" : "tiempo que quiso la nieve"}. Antes de irme descosió el forro y me preguntó qué se ve desde ${home.nombre}. Se lo dibujé: ${alta.corto.el}, que pasa justo por encima de los tejados. ${Mayus(letra(alta.estrellas.length, true))} estrellas. ${alta.corto.fem ? "La" : "Lo"} cosió al lado de la otra, con el hilo que tenía, por la parte de atrás, donde no ${alta.corto.lo} ve nadie.`,
+        `Me quedé todo el ${{ primavera: "verano", verano: "otoño", otoño: "invierno", invierno: "tiempo que quiso la nieve" }[OC.estacion(noche / N + home.desde).nombre]}. Antes de irme descosió el forro y me preguntó qué se ve desde ${home.nombre}. Se lo dibujé: ${alta.corto.el}, que pasa justo por encima de los tejados. ${Mayus(letra(alta.estrellas.length, true))} estrellas. ${alta.corto.fem ? "La" : "Lo"} cosió al lado de la otra, con el hilo que tenía, por la parte de atrás, donde no ${alta.corto.lo} ve nadie.`,
         { forro: "dos", otra: alta },
         `—Ahora ya puedes perderte —dijo.`);
       return { titulo: s, sub, cielo, texto, final: true };

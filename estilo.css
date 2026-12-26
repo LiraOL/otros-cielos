@@ -12,11 +12,11 @@ body { overflow: hidden; background: var(--suelo); color: var(--tinta); font: 15
 #cielo.agarrado { cursor: grabbing !important; }
 #cielo:focus-visible { box-shadow: inset 0 0 0 2px var(--acento); }
 
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 8px 2px; min-height: 40px; cursor: pointer; border-bottom: 1px solid transparent; transition: border-color .15s, color .15s; }
 button:hover { border-color: currentColor; }
 button[aria-pressed="true"], button[aria-expanded="true"] { color: var(--acento); }
-:is(button, input):focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 2px; }
+:is(button, input, select, textarea):focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 2px; }
 
 /* ---- El título es el campo: el nombre se escribe encima ---- */
 
@@ -34,13 +34,15 @@ header > label { display: block; font: 19px/1.2 var(--titulo); opacity: .85; }
 :is(#nombre, #mundo):focus { outline: none; border-color: var(--acento); }
 #resumen { max-width: 46ch; margin-top: 8px; opacity: .85; text-wrap: pretty; }
 
-#otro { pointer-events: auto; margin-top: 2px; text-shadow: inherit; }
+#hacer { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 2px; width: fit-content; }
+#hacer button { pointer-events: auto; text-shadow: inherit; }
+#hacer .puesto::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border-radius: 50%; background: var(--acento); vertical-align: middle; }
 
 nav { position: fixed; top: calc(var(--margen) - 8px); right: var(--margen); display: flex; gap: 22px; text-shadow: 0 0 10px var(--suelo); }
 
 /* ---- La figura elegida ---- */
 
-#ficha, #cuaderno { background: var(--suelo); }
+#ficha, .panel { background: var(--suelo); }
 #ficha { position: fixed; right: var(--margen); bottom: 128px; width: min(360px, calc(100vw - 2 * var(--margen))); max-height: calc(100dvh - 210px); overflow-y: auto; scrollbar-color: var(--lejos) transparent; padding: 20px 24px 12px; border-top: 1px solid var(--acento); }
 #ficha h2 { font: italic 27px/1.2 var(--titulo); color: var(--acento); padding-right: 30px; }
 .leyenda { font: 17.5px/1.5 var(--titulo); margin-top: 10px; text-wrap: pretty; }
@@ -58,9 +60,9 @@ summary::marker { color: var(--acento); }
 
 /* ---- Todas las leyendas ---- */
 
-#cuaderno { position: fixed; inset: 0 0 0 auto; width: min(460px, 100vw); overflow-y: auto; overscroll-behavior: contain; padding: 24px 28px 48px; z-index: 2; scrollbar-color: var(--lejos) transparent; }
-#cuaderno > h2 { font: 27px/1.2 var(--titulo); }
-#cuaderno > .cierra { position: sticky; float: right; top: 0; right: 0; background: var(--suelo); }
+.panel { position: fixed; inset: 0 0 0 auto; width: min(460px, 100vw); overflow: hidden auto; overscroll-behavior: contain; padding: 24px 58px 48px 28px; z-index: 2; scrollbar-color: var(--lejos) transparent; }
+.panel > h2 { font: 27px/1.2 var(--titulo); }
+.panel > .cierra { z-index: 1; position: sticky; float: right; top: 0; right: auto; margin: -8px -48px 0 0; }
 #franja { margin-top: 10px; opacity: .85; text-wrap: pretty; }
 #cuaderno ol { list-style: none; padding: 0; margin-top: 18px; }
 #cuaderno li button { display: grid; grid-template-columns: 72px 1fr; gap: 4px 18px; width: 100%; text-align: left; padding: 16px 0; border: 0; border-top: 1px solid var(--lejos); }
@@ -69,6 +71,45 @@ summary::marker { color: var(--acento); }
 #cuaderno li .leyenda, #cuaderno li .aviso { font-size: 16px; margin: 2px 0 0; grid-column: 2; }
 #cuaderno li button:hover b, #cuaderno li button[aria-current="true"] b { color: var(--acento); }
 #cuaderno li button[aria-current="true"] svg { color: var(--acento); }
+
+/* ---- El taller: ajustar el mundo y volver a él ---- */
+
+.panel > p, #ajustes .nota { text-wrap: pretty; }
+.panel > h2 + p { margin-top: 10px; opacity: .85; }
+.nota { font-size: 14px; opacity: .72; }
+.nota.ojo { opacity: 1; color: var(--acento); }
+#ajustes h3 { font: 21px/1.2 var(--titulo); margin: 34px 0 8px; }
+.campo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: baseline; margin-top: 6px; }
+.campo:is(.lista, .lineas, .calendario) { grid-template-columns: 1fr; margin-top: 14px; }
+.campo label { text-wrap: balance; }
+.campo :where(input:not([type="color"]), select, textarea) { width: 100%; min-width: 0; min-height: 38px; font: 18px/1.35 var(--titulo); background: var(--suelo); border: 0; border-bottom: 1px solid color-mix(in srgb, var(--tinta) 40%, transparent); border-radius: 0; padding: 6px 0; }
+.campo select { appearance: none; -webkit-appearance: none; cursor: pointer; text-overflow: ellipsis; padding-right: 20px; background: linear-gradient(45deg, transparent 50%, var(--tinta) 50%) right 7px center / 6px 6px no-repeat, linear-gradient(-45deg, transparent 50%, var(--tinta) 50%) right 1px center / 6px 6px no-repeat, var(--suelo); }
+.campo textarea { display: block; field-sizing: content; min-height: 4lh; max-height: 14lh; resize: vertical; scrollbar-color: var(--lejos) transparent; }
+.campo.lista textarea { min-height: 38px; }
+.campo ::placeholder { color: var(--tinta); opacity: .55; }
+.campo select:not(.puesto) { color: color-mix(in srgb, var(--tinta) 72%, var(--suelo)); }
+.campo .puesto { color: var(--acento); }
+.campo :is(input, select, textarea):focus { outline: none; border-color: var(--acento); }
+.campo :disabled { opacity: .45; }
+.campo + .nota { margin: 5px 0 12px; }
+.campo input[type="color"] { width: 52px; height: 30px; padding: 0; background: none; border: 1px solid color-mix(in srgb, var(--tinta) 40%, transparent); border-radius: 2px; cursor: pointer; }
+#ajustes fieldset { border: 0; border-left: 1px solid var(--lejos); padding: 0 0 4px 18px; margin: 16px 0 20px; min-width: 0; }
+#ajustes legend { font: italic 19px/1.2 var(--titulo); color: var(--acento); float: left; width: 100%; }
+#ajustes legend + * { clear: both; }
+.botones { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 10px; }
+.botones.pie { margin-top: 34px; }
+.fuerte { border-color: var(--acento); }
+.estado { min-height: 24px; margin-top: 12px; }
+.estado button { min-height: 0; padding: 0; color: var(--acento); }
+.estado textarea { width: 100%; height: 5lh; margin-top: 6px; background: none; border: 1px solid var(--lejos); }
+#guardados ol { list-style: none; padding: 0; margin: 14px 0 26px; border-bottom: 1px solid var(--lejos); }
+#guardados li { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; border-top: 1px solid var(--lejos); padding: 8px 0; }
+#guardados li button:first-child { flex: 1; display: grid; text-align: left; border: 0; overflow-wrap: anywhere; }
+#guardados li b { font: italic 21px/1.25 var(--titulo); }
+#guardados li button:first-child:hover b, #guardados li [aria-current] b { color: var(--acento); }
+.nada { opacity: .72; }
+
+@media (min-width: 861px) { body:has(.panel:not([hidden])) > footer { right: calc(460px + var(--margen)); } }
 
 /* ---- El tiempo, sobre la tierra ---- */
 
@@ -115,11 +156,13 @@ body > :is(header, nav, footer) { transition: opacity .5s, visibility .5s; }
 #destino { min-height: 210px; }
 #destino h2 { font: italic 27px/1.2 var(--titulo); color: var(--acento); }
 #destino p { margin-top: 8px; text-wrap: pretty; }
-#viaja { margin-top: 6px; border-color: var(--acento); }
+#destino > button { margin: 6px 20px 0 0; }
+#viaja { border-color: var(--acento); }
+#llama { margin-top: 14px; }
 #funda { margin: 8px 0 14px; width: 100%; }
-#funda label { font-size: 14px; opacity: .85; }
-#funda input { width: 100%; font: italic 19px/1.3 var(--titulo); background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--tinta) 55%, transparent); border-radius: 0; padding: 6px 0; }
-#funda input:focus { outline: none; border-color: var(--acento); }
+:is(#funda, #llama) label { font-size: 14px; opacity: .85; }
+:is(#funda, #llama) input { width: 100%; font: italic 19px/1.3 var(--titulo); background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--tinta) 55%, transparent); border-radius: 0; padding: 6px 0; }
+:is(#funda, #llama) input:focus { outline: none; border-color: var(--acento); }
 
 .lee { padding: 0; }
 .lee[open] { gap: 0; }
@@ -178,6 +221,9 @@ noscript p { position: fixed; inset: auto 0 40% 0; text-align: center; }
   .almanaque li { grid-template-columns: 1fr; } .almanaque li > :not(.cuando) { grid-column: 1; }
   .almanaque .cuando { opacity: .8; min-height: 28px; }
   #cuento .texto { font-size: 19px; min-height: 7em; }
+  .panel { padding: 20px 46px 48px 20px; }
+  .panel > .cierra { margin-right: -42px; }
+  #ajustes fieldset { padding-left: 12px; }
 }
 @media (max-height: 520px) { #resumen { display: none; } #ficha { bottom: 0; max-height: 100dvh; overflow-y: auto; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
