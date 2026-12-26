@@ -21,7 +21,7 @@
     ["El cielo", [
       ["lunas", "Lunas", "elige", { de: hasta(L.lunas[1], "Ninguna"), sale: ({ c }) => c.lunas.length || "ninguna" }],
       ["planetas", "Planetas", "elige", { de: hasta(L.planetas[1], "Ninguno"), sale: ({ c }) => c.errantes.length || "ninguno" }],
-      ["planeta", "Cómo se llaman", "lista", { sale: ({ c }) => c.errantes.map(e => e.nombre), nota: "Separados por comas, del más cercano al sol al más lejano." }],
+      ["planeta", "Cómo se llaman", "lista", { valor: a => (a.planeta?.some(p => p?.nombre) ? a.planeta.map(p => p?.nombre ?? "").join(", ").replace(/[, ]+$/, "") : null), sale: ({ c }) => c.errantes.map(e => e.nombre), nota: "Separados por comas, del más cercano al sol al más lejano. En «Sistema» se cambia todo lo demás, uno a uno." }],
       ["cometa", "Años que tarda el cometa", "numero", { sale: ({ c }) => (c.cometa ? Math.round(c.cometa.periodo) : "sin cometa"), nota: "Con un 0 no hay cometa." }],
       ["cola", "Cómo se llama el cometa", "texto", { sale: ({ c }) => c.cometa?.nombre ?? "sin cometa", largo: 24 }],
       ["lluvias", "Lluvias de estrellas al año", "elige", { de: hasta(L.lluvias[1], "Ninguna"), sale: ({ c }) => c.lluvias.length || "ninguna" }],
@@ -82,6 +82,7 @@
       escucha(e, () => lee(campos[k]));
       if (k === "semilla") { const b = nodo("div", "botones", ""); b.append(boton("Otra semilla", otraSemilla), Object.assign(boton("La anterior", semillaAnterior), { id: "atras", hidden: true })); hoja.append(b); }
       if (k === "lunas") hoja.append(Object.assign(nodo("div", "", ""), { id: "mis-lunas" }));
+      if (k === "planeta") { const b = nodo("div", "botones", ""); b.append(boton("Diseñar el sistema solar", () => pagina.alSistema())); hoja.append(b); }
     }
   }
   const pie = nodo("div", "botones pie", ""); hoja.append(pie);
@@ -115,6 +116,8 @@
     if (k === "semilla") previas.push(a.semilla ?? "");
     let x = PARTE[clase]?.(v) ?? v;
     if (k === "nombres") { const fijos = new Map(m.puestos.map(n => [OC.normaliza(n.replace(/@\d+$/, "")), n])); x = x.map(n => fijos.get(OC.normaliza(n)) ?? n.replace(/@/g, " ")); }
+    // Cambiar los nombres no toca lo demás que se haya dicho de cada planeta.
+    if (k === "planeta") x = Array.from({ length: Math.max(x.length, a.planeta?.length ?? 0) }, (_, i) => ({ ...a.planeta?.[i], nombre: x[i] ?? "" }));
     if (k === "meses") {
       const suma = x.reduce((s, y) => s + y.dias, 0); campo.mal = suma > 0 && (suma < L.noches[0] || suma > L.noches[1]);
       campo.dice.textContent = campo.mal ? `Suman ${noches(suma)}, y tienen que ser de ${L.noches.join(" a ")}. Mientras tanto se usan los meses de la semilla.` : suma ? `Suman ${noches(suma)}.` : campo.nota;
@@ -129,7 +132,20 @@
 
   /* ---- Una por una, las lunas ---- */
 
-  const LUNA = [["nombre", "Nombre", "texto", { largo: 24 }], ["periodo", "Noches que tarda en dar la vuelta", "numero", {}], ["llena", "Primera noche del año en que está llena", "numero", {}], ["tamaño", "Tamaño", "elige", { de: Object.keys(OC.TAMAÑOS).map(t => [t, mayuscula(t)]) }], ["tono", "Color", "color", {}]];
+  const LUNA = [["nombre", "Nombre", "texto", { largo: 24 }], ["periodo", "Noches que tarda en dar la vuelta", "numero", {}], ["llena", "Primera noche del año en que está llena", "numero", {}], ["tamaño", "Tamaño", "elige", { de: Object.keys(OC.TAMAÑOS).map(t => [t, mayuscula(t)]) }], ["aspecto", "Aspecto", "elige", { de: OC.DE_LUNA.map(k => [k, OC.ASPECTOS[k].nombre]) }], ["tono", "Color", "color", {}]];
+  /** Cambia algo de una luna. Se quedan fijas las que hay, para que no se corran los números. */
+  function cambiaLuna(i, k, v) {
+    const { c, a } = datos(), l = c.lunas.map((_, j) => ({ ...a.luna?.[j] }));
+    if (k === "tono" && v === c.lunas[i].tono) return;
+    l[i][k] = v; cambia({ lunas: c.lunas.length, luna: [...l, ...(a.luna ?? []).slice(l.length)] });
+  }
+  /** El tamaño que más se le parece, para enseñarlo. */
+  const aOjo = l => Object.entries(OC.TAMAÑOS).reduce((x, y) => (Math.abs(y[1] - l.radio / OC.astro.G) < Math.abs(x[1] - l.radio / OC.astro.G) ? y : x))[0];
+  /** Lo que se enseña de una luna: lo que se ha puesto y lo que ha salido. */
+  function deLuna({ c, a }, i) {
+    const l = c.lunas[i], puesta = a.luna?.[i] ?? {}, llena = (((0.5 - l.fase) % 1 + 1) % 1) * l.periodo + 1, sale = { nombre: l.nombre, periodo: corto(l.periodo), llena: Math.max(1, Math.round(llena)), tamaño: aOjo(l), aspecto: "rocoso" };
+    return { tono: l.tono, sale, puesto: Object.fromEntries(Object.keys(sale).map(k => [k, puesta[k] == null ? "" : typeof puesta[k] === "number" ? String(puesta[k]).replace(".", ",") : puesta[k]])) };
+  }
   let lunas = [];
   function ponLunas({ c, a }) {
     if (lunas.length !== c.lunas.length) {
@@ -138,23 +154,16 @@
         for (const [k, nombre, clase, mas] of LUNA) {
           const id = `luna-${i}-${k}`, fila = nodo("div", `campo ${clase}`, ""), rotulo = nodo("label", "", nombre), e = clase === "color" ? Object.assign(document.createElement("input"), { type: "color", id }) : haz(clase, id, mas);
           rotulo.htmlFor = id; fila.append(rotulo, e); caja.append(fila); suyos[k] = { e, clase };
-          escucha(e, () => {
-            const { c, a } = datos(), l = c.lunas.map((_, j) => ({ ...a.luna?.[j] })), v = e.value.trim();
-            if (clase === "color" && v === c.lunas[i].tono) return;
-            l[i][k] = v; cambia({ lunas: c.lunas.length, luna: [...l, ...(a.luna ?? []).slice(l.length)] });
-          });
+          escucha(e, () => cambiaLuna(i, k, e.value.trim()));
         }
         return { caja, suyos, titulo: caja.firstChild };
       });
       $("mis-lunas").replaceChildren(...lunas.map(l => l.caja));
     }
     lunas.forEach(({ suyos, titulo }, i) => {
-      const l = c.lunas[i], puesta = a.luna?.[i] ?? {}, llena = (((0.5 - l.fase) % 1 + 1) % 1) * l.periodo + 1;
-      const cerca = Object.entries(OC.TAMAÑOS).reduce((x, y) => (Math.abs(y[1] - l.radio / OC.astro.G) < Math.abs(x[1] - l.radio / OC.astro.G) ? y : x))[0];
-      titulo.textContent = l.nombre;
-      const sale = { nombre: l.nombre, periodo: corto(l.periodo), llena: Math.max(1, Math.round(llena)), tamaño: cerca };
-      for (const k of Object.keys(sale)) enseña(suyos[k], puesta[k] == null ? "" : typeof puesta[k] === "number" ? String(puesta[k]).replace(".", ",") : puesta[k], sale[k]);
-      suyos.tono.e.value = l.tono;
+      const { sale, puesto, tono } = deLuna({ c, a }, i); titulo.textContent = sale.nombre;
+      for (const k of Object.keys(sale)) enseña(suyos[k], puesto[k], sale[k]);
+      suyos.tono.e.value = tono;
     });
   }
 
@@ -162,7 +171,7 @@
     if (ajustes.hidden) return;
     const d = datos(), { a, m } = d;
     for (const [k, campo] of Object.entries(campos)) {
-      const v = k === "mundo" ? m.nombre : a[k];
+      const v = k === "mundo" ? m.nombre : campo.valor ? campo.valor(a) : a[k];
       enseña(campo, v == null ? "" : k === "nombres" ? v.map(n => n.replace(/@\d+$/, "")).join("\n") : k === "gentes" ? v.join("\n") : k === "meses" ? v.map(x => `${x.nombre} ${x.dias}`).join("\n") : Array.isArray(v) ? v.join(", ") : v, campo.sale(d));
     }
     campos.mundo.e.classList.remove("puesto");
@@ -201,11 +210,13 @@
     const n = (x, uno, varios, cero) => (x === 0 ? cero : x === 1 ? uno : `${OC.enLetra(x)} ${varios}`), suyos = l => OC.lista(l.filter(Boolean));
     const lunas = suyos((a.luna ?? []).map(l => l?.nombre)), DICE = {
       clima: v => LUGARES[v].toLowerCase(), latitud: v => `latitud ${v}`, tierra: v => `${v} % de tierra`, pueblos: v => `${v} pueblos`, nombres: v => n(v.length, "un pueblo tuyo", "pueblos tuyos"), gentes: suyos,
-      lunas: v => n(v, "una luna", "lunas", "sin luna") + (v && lunas ? ` (${lunas})` : ""), planetas: v => n(v, "un planeta", "planetas", "sin planetas"), planeta: suyos,
+      lunas: v => n(v, "una luna", "lunas", "sin luna") + (v && lunas ? ` (${lunas})` : ""), planetas: v => n(v, "un planeta", "planetas", "sin planetas"), planeta: v => suyos(v.map(p => p?.nombre)) || "planetas a tu gusto",
+      aqui: v => `es el planeta número ${v}`, talla: v => `mundo de tamaño ${v}`, cinturon: v => (v === "anillo" ? "con un anillo de asteroides" : "con asteroides cerca"),
       cometa: v => (v ? `cometa cada ${v} años` : "sin cometa"), cola: v => `cometa ${v}`, lluvias: v => n(v, "una lluvia de estrellas", "lluvias de estrellas", "sin lluvias de estrellas"), figuras: v => `${v} constelaciones`,
       polar: v => (v ? "con estrella del norte" : "sin estrella del norte"), noches: v => `años de ${v} noches`, era: v => `desde el año ${v}`, empieza: v => `el año empieza en ${v}`, meses: v => n(v.length, "un mes tuyo", "meses tuyos"), semana: v => `semanas de ${v.length} días`
     };
-    return Object.keys(DICE).filter(k => a[k] != null).map(k => DICE[k](a[k])).filter(Boolean).join(", ");
+    const soles = a.soles || a.sol ? OC.deSoles({ ajustes: a, soles: Array.from({ length: a.soles ?? 1 }, (_, i) => ({ tipo: "amarilla", tamaño: "mediana", ...a.sol?.[i] })) }).replace(/^./, x => x.toLowerCase()).replace(/: (.*)\.$/, " ($1)").replace(/\.$/, "") : "";
+    return [soles, ...Object.keys(DICE).filter(k => a[k] != null).map(k => DICE[k](a[k]))].filter(Boolean).join(", ");
   }
   /** Qué mundo es: su nombre y su semilla. Los ajustes pueden ir cambiando y sigue siendo el mismo. */
   const que = enlace => { const { texto, ajustes: a } = OC.descifra(enlace), p = OC.parte(texto); return { ...p, a, mismo: `${OC.normaliza(p.mundo)}|${OC.normaliza(a.semilla ?? p.mundo)}`, codigo: OC.codigo(a) }; };
@@ -263,6 +274,9 @@
     const l = trae(), clave = x => { const o = que(x.enlace); return o.mismo + o.codigo; }, ya = new Set(l.map(clave)), entran = nuevos.filter(x => !ya.has(clave(x)) && ya.add(clave(x)));
     if (entran.length) lleva([...l, ...entran], entran.length === 1 ? `Ha entrado ${que(entran[0].enlace).mundo}.` : `Han entrado ${OC.enLetra(entran.length)} mundos.`); else di("Todos los de ese archivo ya estaban.");
   });
+
+  // Lo que hace falta para poner campos como estos en otra parte.
+  OC.taller = { LUNA, haz, escucha, enseña, boton, datos, pon, cambia, cambiaLuna, deLuna, aOjo, mayuscula };
 
   /* ---- Cuando cambia el mundo ---- */
 

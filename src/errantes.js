@@ -14,16 +14,30 @@
 
   /** Lo que es igual para todo el mundo, sin nombres. */
   OC.ponErrantes = function ponErrantes(cielo) {
-    const { ajustes: aj, desde } = cielo, dado = OC.azar(cielo.claveMundo, "errantes");
+    const { ajustes: aj, desde } = cielo, dado = OC.azar(cielo.claveMundo, "errantes"), dicho = aj.aqui != null;
     let dentro = dado.pesa([0, 1, 2], n => [1, 5, 2][n]), fuera = dado.pesa([1, 2, 3], n => [0, 3, 5, 2][n]);
-    if (aj.planetas != null) { dentro = aj.planetas > 5 ? 2 : Math.min(dentro, Math.max(0, aj.planetas - 1)); fuera = aj.planetas - dentro; }
+    if (aj.planetas != null && !dicho) { dentro = aj.planetas > 5 ? 2 : Math.min(dentro, Math.max(0, aj.planetas - 1)); fuera = aj.planetas - dentro; }
     const tonos = dado.baraja(["#ffe7c2", "#ffb096", "#dce6ff", "#fff1ad", "#cdebd9", "#f3d6ff"]), orbitas = [];
     let a = 1; for (let i = 0; i < dentro; i++) { a *= dado.entre(0.52, 0.76); orbitas.push(a); }
     a = 1; for (let i = 0; i < fuera; i++) { a *= i > 2 ? dado.entre(1.3, 1.8) : i ? dado.entre(1.7, 2.9) : dado.entre(1.45, 2.3); orbitas.push(a); }
-    cielo.errantes = orbitas.sort((x, y) => x - y).map((r, i) => ({
-      i, radio: r, periodo: Math.pow(r, 1.5), fase: dado.r(), ladeo: dado.entre(-3, 3) * G, nodo: dado.entre(0, TAU), tono: tonos[i % tonos.length],
-      brillo: dado.entre(-3.2, 0.4) - 5 * Math.log10(r > 1 ? r * (r - 1) : r * 0.9), dentro: r < 1, desde, suyo: aj.planeta?.[i] || null
-    }));
+    const nace = (r, tono, dado) => {
+      const e = { radio: r, periodo: Math.pow(r, 1.5), fase: dado.r(), ladeo: dado.entre(-3, 3) * G, nodo: dado.entre(0, TAU), tono }, crudo = dado.entre(-3.2, 0.4);
+      return { ...e, crudo, brillo: crudo - 5 * Math.log10(r > 1 ? r * (r - 1) : r * 0.9), dentro: r < 1, desde };
+    };
+    let todos = orbitas.sort((x, y) => x - y).map((r, i) => nace(r, tonos[i % tonos.length], dado));
+    if (dicho) {
+      // Se ha dicho cuál es el nuestro. Los que ya había siguen en su órbita; por los lados se quitan o se añaden los que hagan falta.
+      cielo.errantesSalen = todos.length;
+      const total = aj.planetas ?? todos.length, antes = Math.min(total, aj.aqui - 1);
+      const lado = (hay, n, signo) => {
+        const l = hay.slice(0, n);
+        while (l.length < n) { const d = OC.azar(cielo.claveMundo, `planeta ${signo}${l.length}`), k = signo < 0 ? d.entre(0.62, 0.82) : l.length > 3 ? d.entre(1.3, 1.7) : d.entre(1.5, 2.3); l.push(nace((l.at(-1)?.radio ?? 1) * k, d.elige(tonos), d)); }
+        return l;
+      };
+      todos = [...lado(todos.filter(e => e.dentro).reverse(), antes, -1).reverse(), ...lado(todos.filter(e => !e.dentro), total - antes, 1)];
+    }
+    dentro = todos.filter(e => e.dentro).length;
+    cielo.errantes = todos.map(({ crudo, ...e }, i) => OC.viste(cielo, { i, ...e }, i < dentro ? i - dentro : i - dentro + 1, crudo, aj.planeta?.[i]));
 
     // Un cometa. Tarda en volver lo que una vida, y se ve un par de meses.
     const c = OC.azar(cielo.claveMundo, "cometa"), suele = c.entre(38, 92), periodo = aj.cometa || suele, eje = Math.pow(periodo, 2 / 3), q = c.entre(0.42, 0.86);
@@ -46,14 +60,16 @@
   OC.nombraErrantes = function nombraErrantes(cielo, clave) {
     const nombre = OC.lengua(clave, "errantes"), ya = new Set([...cielo.estrellas.map(e => e.nombre), ...cielo.lunas.map(l => l.nombre)]);
     const nuevo = () => { for (;;) { const n = nombre(); if (!ya.has(n)) { ya.add(n); return n; } } };
-    cielo.errantes = cielo.errantes.map(e => { const n = nuevo(); return { ...e, nombre: e.suyo ?? n }; });
-    if (cielo.cometa) cielo.cometa = { ...cielo.cometa, nombre: cielo.cometa.suyo ?? nuevo() };
+    // El del cometa sale detrás de los planetas. Si se ha dicho cuál es el nuestro, detrás de los que había: así no se lo cambia añadir uno.
+    const n = cielo.errantes.length, detras = cielo.errantesSalen ?? n, salen = Array.from({ length: Math.max(n, detras) + 1 }, nuevo), [cola] = salen.splice(detras, 1);
+    cielo.errantes = cielo.errantes.map((e, i) => ({ ...e, nombre: e.suyo ?? salen[i] }));
+    if (cielo.cometa) cielo.cometa = { ...cielo.cometa, nombre: cielo.cometa.suyo ?? cola };
   };
 
   OC.errante = function errante(e, t) {
     const L = TAU * (t / e.periodo + e.fase), b = e.ladeo * Math.sin(L - e.nodo), p = [e.radio * Math.cos(L) * Math.cos(b), e.radio * Math.sin(L) * Math.cos(b), e.radio * Math.sin(b)];
     const año = t + e.desde, g = resta(p, mundoEn(año)), d = norma(g);
-    return { v: A.unidad(aEcuador(g)), lon: (Math.atan2(g[1], g[0]) + TAU) % TAU, m: Math.max(-3.8, e.brillo + 5 * Math.log10(e.radio * d)), lejos: Math.abs(A.giro(Math.atan2(g[1], g[0]) - A.sol(año))) };
+    return { v: A.unidad(aEcuador(g)), lon: (Math.atan2(g[1], g[0]) + TAU) % TAU, m: Math.max(-3.8, e.brillo + 5 * Math.log10(e.radio * d)), d, llena: Math.max(0, Math.min(1, ((e.radio + d) ** 2 - 1) / (4 * e.radio * d))), lejos: Math.abs(A.giro(Math.atan2(g[1], g[0]) - A.sol(año))) };
   };
 
   /** Dónde está el cometa y hacia dónde le vuela la cola, o null si está demasiado lejos. */
@@ -69,6 +85,9 @@
     const cola = 0.34 * Math.pow(r, -0.7) * Math.max(0, 1 - Math.max(0, m) / 5.2), punta = resta([0, 1, 2].map(i => p[i] * (1 + cola / r)), suelo);
     return { v: A.unidad(aEcuador(g)), punta: A.unidad(aEcuador(punta)), m, r, lejos: A.angulo(A.unidad(g), A.unidad([-suelo[0], -suelo[1], 0])) };
   };
+  /** Un cinturón de asteroides que da vueltas al sol: hacia dónde queda cada piedra. */
+  OC.dondeRocas = (rocas, t, desde) => { const suelo = mundoEn(t + desde); return rocas.piedras.map(e => { const L = TAU * (t / e.periodo + e.fase); return A.unidad(aEcuador(resta([e.radio * Math.cos(L), e.radio * Math.sin(L), e.radio * Math.sin(e.ladeo) * Math.sin(L - e.nodo)], suelo))); }); };
+
   /** Los años en que pasa cerca del sol, entre dos dados. */
   OC.vueltas = (c, desde, hasta) => { const r = []; if (!c) return r; for (let k = Math.ceil((desde - c.paso) / c.periodo); c.paso + k * c.periodo < hasta; k++) r.push(c.paso + k * c.periodo); return r; };
 
@@ -98,13 +117,14 @@
     for (let i = 0; i < 4; i++) pon("estacion", Math.round(((i / 4 - desde + 1) % 1) * N), 24, { i });
 
     // Eclipses: la luna llena que pasa por la sombra, y la luna nueva que tapa el sol.
+    const { soles } = cielo, solo = soles.length === 1, medido = cielo.ajustes.sol?.[0]?.tamaño ? soles[0].radio : 0;
     for (const luna of lunas) {
       const vuelta = [(ciclo * N) / luna.periodo + luna.fase, ((ciclo + 1) * N) / luna.periodo + luna.fase];
       for (let k = Math.floor(vuelta[0] * 2) / 2; k <= vuelta[1] + 0.5; k += 0.5) {
         const dias = (k - luna.fase) * luna.periodo - ciclo * N, noche = Math.round(dias), hora = 24 + 24 * (dias - noche), t = en(noche, hora);
         const lat = Math.abs(Math.sin(A.sol(t + desde) + TAU * k - luna.nodo) * luna.ladeo);
         if (k % 1) { if (hora > 19.5 && hora < 28.6 && lat < SOMBRA + 0.4 * luna.radio && alto(OC.luna(cielo, luna, en(noche, hora), hora, true).v, noche, hora) > 3) pon("eclipse", noche, hora, { luna, entero: lat < SOMBRA - luna.radio }); }
-        else if (lat < luna.radio && alto(A.ecliptica(A.sol(t + desde)), noche, hora) > 4) pon("sol", hora > 24 ? noche + 1 : noche, 24, { luna, cuando: hora % 24, entero: luna.radio > 0.5 * G && lat < luna.radio - 0.4 * G });
+        else if (lat < luna.radio && alto(A.ecliptica(A.sol(t + desde)), noche, hora) > 4) pon("sol", hora > 24 ? noche + 1 : noche, 24, { luna, cuando: hora % 24, entero: solo && luna.radio > (medido || 0.5 * G) && lat < luna.radio - (medido * 0.8 || 0.4 * G) });
       }
     }
     // La noche con más luz y la más oscura; y cuando dos lunas se tocan.

@@ -78,8 +78,11 @@
   /** La fiesta de cada estación, con el año nuevo donde lo ponga el calendario. */
   function deEstacion(cielo, i) {
     const [nombre, texto] = ESTACION[cielo.pueblo][i], sin = texto.replace(/^Empieza el año\. /, "");
+    if (cielo.soles.length > 1) return [nombre, enPlural(i / 4 === cielo.desde ? `Empieza el año. ${sin}` : i ? sin : `Se acaba el invierno. ${sin}`)];
     return [nombre, i / 4 === cielo.desde ? `Empieza el año. ${sin}` : i ? sin : `Se acaba el invierno. ${sin}`];
   }
+  /** Lo poco que se dice del sol en las fiestas, cuando hay más de uno. */
+  const enPlural = t => t.replace("cuando se pone el sol y no se puede acabar hasta que salga", "cuando se ponen los soles y no se puede acabar hasta que salgan").replace("a que les dé el sol", "a que les den los soles");
   const ROJA = {
     mar: "Nadie sale a pescar. Dicen que esa noche es el mar quien mira.", montaña: "Se encierra a las cabras, que se ponen tontas.",
     desierto: "Las caravanas paran donde estén y esperan a que se le pase.", bosque: "Se tapan los pozos para que no se tiña el agua.",
@@ -96,6 +99,7 @@
       k => `Se hace de noche a las ${k.hora} porque ${k.luna} se ha puesto delante. Dura lo justo para encender una vela y sentirse ridículo.`,
       k => `${k.luna} se come el sol a las ${k.hora} y lo devuelve entero. Los pájaros se callan todos a la vez, que es lo que más impresiona.`, k => `El sol se apaga a las ${k.hora}. Es ${k.luna}, que pasaba por ahí. Hay quien aprovecha para echarse la siesta.`],
     solMordido: [k => `${k.luna} le muerde un borde al sol a las ${k.hora}. Se mira en un cubo de agua, nunca de frente.`, k => `A las ${k.hora} el sol parece una hogaza empezada. Es ${k.luna}.`, k => `Al sol le sale una sombra en un lado a las ${k.hora}, y la culpa es de ${k.luna}. No llega a hacer frío.`],
+    soles: [k => `${k.luna} se pone delante de los soles a las ${k.hora}, pero son más de uno y no puede con todos. No se hace de noche: se hace raro.`, k => `A las ${k.hora}, ${k.luna} tapa uno de los soles y luego el otro. Las sombras no saben hacia dónde ponerse.`, k => `${k.luna} cruza por delante de los soles a las ${k.hora}. Durante un rato todo tiene otro color, y nadie sale bien parado.`],
     lluvia: [k => `Caen estrellas, y todas salen ${k.fig.del}, así que se le echa la culpa.`, k => `Caen estrellas desde ${k.fig.el}. Cada cual cuenta las suyas y quien ve menos hace el desayuno.`,
       k => `Caen estrellas desde ${k.fig.el}. Se pide un deseo por cada una y se acaba enseguida, porque no hay tantos.`, k => `Caen estrellas desde ${k.fig.el}. Es la mejor noche del año para que un silencio no resulte raro.`],
     encuentro: [k => `${k.ab} se cruzan sin rozarse. Se invita a cenar a alguien con quien no se habla.`, k => `${k.a} alcanza a ${k.b}, o al revés: se lleva discutiendo desde que hay ventanas.`, k => `${k.ab} pasan la noche casi pegados. Mañana cada cual seguirá por su lado, y no hay que darle más vueltas.`],
@@ -128,7 +132,8 @@
         case "estacion": pon(s, ...deEstacion(cielo, s.i), true); break;
         case "eclipse": { const ya = veces[`luna ${k.luna}`]; if (s.entero) veces[`luna ${k.luna}`] = true;
           pon(s, s.entero ? "Luna roja" : "Luna mordida", turno(!s.entero ? "mordida" : ya ? "otraVez" : "eclipse")(k), s.entero && !(veces.rojas = (veces.rojas ?? 0) + 1, veces.rojas > 1)); break; }
-        case "sol": pon(s, s.entero ? "Noche a mediodía" : "Sol mordido", turno(s.entero ? "sol" : "solMordido")(k), s.entero && !(veces.soles = (veces.soles ?? 0) + 1, veces.soles > 1)); break;
+        case "sol": if (cielo.soles.length > 1) { pon(s, "Soles mordidos", turno("soles")(k), false); break; }
+          pon(s, s.entero ? "Noche a mediodía" : "Sol mordido", turno(s.entero ? "sol" : "solMordido")(k), s.entero && !(veces.soles = (veces.soles ?? 0) + 1, veces.soles > 1)); break;
         case "llenas": pon(s, "La Noche Blanca", `${cielo.lunas.length === 2 ? "Las dos lunas están llenas" : "Todas las lunas están llenas"} a la vez, o casi. Se puede leer en la calle, y hay quien saca el libro para que se vea.`, true); break;
         case "oscura": pon(s, "La Noche Negra", "No hay luna ninguna. Es la mejor noche del año para mirar estrellas y la peor para volver a casa.", true); break;
         case "juntas": pon(s, "El Abrazo", `${k.ab} ${s.d < 0.7 * G ? "se tocan" : `pasan a ${s.d < 1.6 * G ? "un dedo" : "dos dedos"} una de otra`} a las ${k.hora}. Buena noche para hacer las paces, o para dar una mala noticia.`, true); break;

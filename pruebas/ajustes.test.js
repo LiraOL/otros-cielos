@@ -13,7 +13,9 @@ const TOPE = { semilla: "sorani-414", casa: "Vela Alta", clima: "mar", latitud: 
   meses: [["Martel", 30], ["Pleno Invierno", 1], ["Alturia", 30], ["Ches", 30], ["Tarsa", 30], ["Hierba Verde", 1], ["Mirtul", 30], ["Kytor", 30], ["Flama", 30], ["Solsticio", 1], ["Eleasia", 30], ["Eleinta", 30], ["La Cosecha", 1], ["Marpeno", 30], ["Uctar", 30], ["Fiesta de la Luna", 1], ["Nocal", 30]].map(([nombre, dias]) => ({ nombre, dias })),
   semana: ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] };
 const NADA = { lunas: 0, planetas: 0, cometa: 0, lluvias: 0, polar: 0, figuras: 12, noches: 60, pueblos: 8, tierra: 10, era: 3, empieza: "otoño" };
-const VARIOS = [TOPE, NADA, { lunas: 5, noches: 800, empieza: "verano" }, { clima: "hielo", latitud: 20 }, { clima: "desierto", latitud: 70, tierra: 75, pueblos: 72 }, { lunas: 1, luna: [{ periodo: 3, tamaño: "chica" }], cometa: 500, planetas: 1 }, { lunas: 4, figuras: 40, latitud: 15, empieza: "invierno" }];
+const VARIOS = [TOPE, NADA, { lunas: 5, noches: 800, empieza: "verano" }, { clima: "hielo", latitud: 20 }, { clima: "desierto", latitud: 70, tierra: 75, pueblos: 72 }, { lunas: 1, luna: [{ periodo: 3, tamaño: "chica" }], cometa: 500, planetas: 1 }, { lunas: 4, figuras: 40, latitud: 15, empieza: "invierno" },
+  { soles: 4, sol: [{ tipo: "roja", tamaño: "enorme" }, null, { tamaño: "chica" }, { tipo: "azul" }], aqui: 6, talla: 10, cinturon: "asteroides", planetas: 8, planeta: [{ nombre: "Coral", aspecto: "magma", tamaño: 7, cinturon: "anillo", lunas: 3, luna: [null, { nombre: "Una: o/dos; tres", aspecto: "congelado", tamaño: "enorme" }], dibujo: 12345 }, null, { cinturon: "asteroides" }], lunas: 1, luna: [{ aspecto: "boscoso" }] },
+  { soles: 2, aqui: 1, planetas: 0, cinturon: "anillo", lunas: 0 }];
 
 test("sin ajustes sale el mundo de siempre", () => {
   for (const x of NOMBRES) for (const nada of [undefined, null, {}, { lunas: "", noches: null, nombres: [], luna: [{}], meses: [{ nombre: "Uno", dias: 3 }] }]) {
@@ -123,7 +125,7 @@ test("con cualquier ajuste, el mundo se sostiene y lo que cuenta es verdad", () 
 });
 
 test("las etiquetas de los ajustes no se cuelan en ninguna hoja", () => {
-  const malo = "<img src=x>", a = { casa: malo, nombres: [malo + 2, malo + 3], gentes: Array(7).fill(malo), lunas: 2, luna: [{ nombre: malo }, { nombre: malo + 1 }], planetas: 2, planeta: [malo, malo], cola: malo, meses: Array(4).fill({ nombre: malo, dias: 60 }), semana: [malo, malo, malo] };
+  const malo = "<img src=x>", a = { casa: malo, nombres: [malo + 2, malo + 3], gentes: Array(7).fill(malo), lunas: 2, luna: [{ nombre: malo }, { nombre: malo + 1 }], planetas: 2, planeta: [malo, { nombre: malo + 1, lunas: 1, luna: [{ nombre: malo + 2 }] }], cola: malo, meses: Array(4).fill({ nombre: malo, dias: 60 }), semana: [malo, malo, malo] };
   const m = OC.mundo("Toril", a), c = m.casa; assert.equal(c.lunas[0].nombre, malo);
   assert.doesNotMatch([OC.mapa(m), OC.carta(c), OC.libroSuelto(OC.libro(m)), ...OC.meses(c).map(x => OC.mesEnSvg(c, 0, x))].join(""), /<img/);
 });

@@ -31,7 +31,7 @@
 
     // Atardecer
     const dia = OC.semana(cielo).dias[OC.diaSemana(cielo, ciclo, n)];
-    pon(19.05, `Es el ${OC.fecha(cielo, n)}, año ${cielo.añoCero + ciclo}, ${OC.diaDe(cielo, dia)}. El sol se ha puesto en ${cielo.nombre}. ${EMPIEZA[cielo.pueblo]}`, { az: 1.5 * Math.PI, alt: 14 * G });
+    pon(19.05, `Es el ${OC.fecha(cielo, n)}, año ${cielo.añoCero + ciclo}, ${OC.diaDe(cielo, dia)}. ${cielo.soles.length > 1 ? "Los soles se han puesto" : "El sol se ha puesto"} en ${cielo.nombre}. ${EMPIEZA[cielo.pueblo]}`, { az: 1.5 * Math.PI, alt: 14 * G });
 
     // La primera luz
     const luces = [...cielo.errantes.map(e => { const q = OC.errante(e, t); return { e, v: q.v, m: q.m, errante: true }; }), ...cielo.estrellas.slice(0, 30).map(e => ({ e, v: e.v, m: e.m }))]
@@ -85,7 +85,7 @@
     const tierra = OC.horizonte(cielo);
     pon(27.1 + dado.r() * 0.6, dado.elige(LUZ)(cielo.nombre), { az: tierra.luz.a, alt: 14 * G }, { luz: true });
     const sol = (año + cielo.desde) % 1, mañana = sol < 0.23 || sol > 0.77 ? "un pelo más a la izquierda" : sol > 0.27 && sol < 0.73 ? "un pelo más a la derecha" : "por el mismo sitio";
-    pon(28.95, `Se borran las pequeñas, luego las medianas y al final las que tienen nombre. ${ACABA[cielo.pueblo]} Mañana el sol saldrá ${mañana}.`, { az: Math.PI / 2, alt: 14 * G }, { fin: true });
+    pon(28.95, `Se borran las pequeñas, luego las medianas y al final las que tienen nombre. ${ACABA[cielo.pueblo]} Mañana ${cielo.soles.length > 1 ? "los soles saldrán" : "el sol saldrá"} ${mañana}.`, { az: Math.PI / 2, alt: 14 * G }, { fin: true });
 
     pasos.sort((a, b) => a.hora - b.hora);
     for (const p of pasos) p.lee = Math.max(4200, 1900 + p.texto.length * 58);

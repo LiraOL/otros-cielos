@@ -46,7 +46,7 @@
     cielo.figuras = figuras(clave, cielo);
     bautiza(clave, cielo);
     cuenta(clave, cielo);
-    OC.ponErrantes(cielo); OC.nombraErrantes(cielo, clave);
+    OC.ponErrantes(cielo); OC.ponSistema(cielo); OC.nombraErrantes(cielo, clave);
     return cielo;
   }
 
@@ -57,7 +57,7 @@
     const { casa: c } = mundo, raiz = lugar.raiz ?? lugar.clave, dado = OC.azar(`${mundo.clave}|${raiz}`, "lugar");
     return {
       nombre: lugar.nombre, clave: `${raiz}, ${mundo.clave}`, propio: false, nombreMundo: mundo.nombre, claveMundo: mundo.clave, ajustes: c.ajustes, cual: c.cual, desde: c.desde, lugar,
-      pueblo: lugar.tipo, latitud: lugar.lat * G, noches: c.noches, añoCero: c.añoCero, errantes: c.errantes, cometa: c.cometa, lluvias: c.lluvias, paleta: dado.elige(PALETA_DE[lugar.tipo]), gente
+      pueblo: lugar.tipo, latitud: lugar.lat * G, noches: c.noches, añoCero: c.añoCero, errantes: c.errantes, soles: c.soles, vals: c.vals, nuestro: c.nuestro, rocas: c.rocas, cometa: c.cometa, lluvias: c.lluvias, paleta: dado.elige(PALETA_DE[lugar.tipo]), gente
     };
   }
 
@@ -178,6 +178,8 @@
     });
     todas.forEach((l, i) => {
       const pide = aj.luna?.[i] ?? {};
+      l.semilla = OC.azar(clave, `dibujo de la luna ${i}`).ent(1e9);
+      if (pide.aspecto) { l.aspecto = pide.aspecto; l.tono = OC.ASPECTOS[pide.aspecto].tono; }
       if (pide.nombre) l.suyo = pide.nombre;
       if (pide.periodo) l.periodo = pide.periodo;
       if (pide.llena) l.fase = ((0.5 - (pide.llena - 1) / l.periodo) % 1 + 1) % 1;

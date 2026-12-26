@@ -1,4 +1,8 @@
 // El cielo en pantalla: un lienzo que se mueve con el dedo, el ratón o las flechas.
+//
+// Hay dos maneras de verlo. En la realista los planetas son discos traslúcidos: cuanto más lejos,
+// con menos luz o con más aire delante, menos se ven. En la completa no hay aire ni suelo que los
+// tape. `k` va de 0 a 1 entre una y otra.
 (function (OC) {
   "use strict";
   const A = OC.astro, { TAU, G } = A;
@@ -36,7 +40,7 @@
       this.az = Math.PI; this.alt = 30 * G; this.fov = 70 * G;
       this.ciclo = 0; this.año = 0.55; this.hora = 23; this.lat = 45 * G; this.elegida = null; this.encima = null; this.dibujos = true;
       this.calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.paso = { t: 1 }; this.trazo = 1; this.sucio = true; this.eterna = null; this.giro = 0;
+      this.paso = { t: 1 }; this.trazo = 1; this.sucio = true; this.eterna = null; this.giro = 0; this.completa = false; this.k = 0; this.vistos = []; this.lunar = 0;
       this.grano = grano(); this.nube = lienzo(2);
       this.halos = OC.COLORES.map(c => destello(c, true)); this.mancha = destello("#ffffff", false); this.brasa = destello("#ffb45e", true); this.luces = new Map(); this.fugaces = []; this.sonando = [];
       this.titila = Float32Array.from({ length: OC.ESTRELLAS }, () => Math.random() * TAU);
@@ -67,7 +71,7 @@
       const viaja = antes && this.cielo.claveMundo === cielo.claveMundo && this.cielo.ajustes.polar === cielo.ajustes.polar;     // mismas estrellas, otra latitud
       this.viejo = antes && animado && !this.calma ? { ...antes, tierra: this.tierra, agua: this.cielo.agua, p: this.p, lat: this.lat, viaja } : null;
       this.pos = this.hacia.pos.slice(); this.mag = this.hacia.mag.slice(); this.man = this.hacia.man.slice(); this.pol = this.hacia.pol.slice();
-      this.cielo = cielo; this.p = OC.PALETAS[cielo.paleta]; this.tierra = OC.horizonte(cielo); this.elegida = this.encima = null; this.fugaces = [];
+      this.cielo = cielo; this.p = OC.PALETAS[cielo.paleta]; this.tierra = OC.horizonte(cielo); this.elegida = this.encima = null; this.fugaces = []; this.vistos = [];
       if (!this.viejo) this.lat = cielo.latitud;
       this.paso = { t: this.viejo ? 0 : 1 }; this.sucio = true;
       const iguales = viaja && eran.length === cielo.figuras.length && eran.every((f, i) => f.centro.join() === cielo.figuras[i].centro.join());
@@ -83,6 +87,10 @@
       this.mm = A.mirada(this.az, this.alt);
       this.m = A.porMatriz(this.mm, this.mh);
     }
+    /** El momento justo, en años, con la hora incluida. */
+    get ahora() { return this.t + (this.hora - 24) / 24 / this.cielo.noches; }
+    /** Lo transparente que está el suelo. En la noche eterna se queda: si no, se vería el sol. */
+    get cristal() { return this.eterna ? 0 : this.k; }
     aPantalla(w) { const [x, y] = A.proyecta(w), e = this.escala; return [this.W / 2 + x * e, this.H / 2 - y * e, w[2]]; }
     estrella(v) { return this.aPantalla(A.aplica(this.m, v)); }
     punto(az, alt) { return this.aPantalla(A.aplica(this.mm, [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)])); }
@@ -104,9 +112,36 @@
       this.sucio = true;
     }
     mira(az, alt) { this.viaje = null; this.az = (az + TAU) % TAU; this.alt = this.#altura(alt); this.sucio = true; }
-    /** Ni el suelo ni la coronilla. Proyectado en el techo, en cambio, siempre se mira justo hacia arriba. */
-    #altura(alt) { return this.eterna?.techo ? 90 * G : tope(alt, 12 * G, 80 * G); }
-    acerca(k) { this.viaje = null; this.fov = tope(this.fov * k, 26 * G, 118 * G); this.sucio = true; }
+    /** Ni el suelo ni la coronilla. Proyectado en el techo, en cambio, siempre se mira justo hacia arriba; y con el suelo de cristal, también hacia abajo. */
+    #altura(alt) { const libre = this.completa && !this.eterna; return this.eterna?.techo ? 90 * G : tope(alt, (libre ? -82 : 12) * G, (libre ? 82 : 80) * G); }
+    acerca(k) { this.viaje = null; this.fov = tope(this.fov * k, (this.completa ? 5 : 26) * G, 118 * G); this.sucio = true; }
+
+    /** Con aire y suelo, o sin nada delante. */
+    ponCompleta(si) {
+      this.completa = si; if (this.calma) this.k = +si;
+      this.ve({ fov: Math.max(this.fov, (si ? 5 : 26) * G) }, 900);
+    }
+    /** Va hasta un planeta, una luna o un sol y se acerca hasta verlo bien. */
+    acercate(o, momento = {}) {
+      const era = { ciclo: this.ciclo, año: this.año, hora: this.hora }; Object.assign(this, momento); this.prepara();
+      const { v, grados } = this.#donde(o), h = this.horizontales(v), quiere = Math.min(this.W, this.H) * (o.a.cinturon === "anillo" ? 0.13 : 0.2) / grados;
+      Object.assign(this, era); this.prepara();
+      this.completa = true; if (this.calma) this.k = 1;
+      this.ve({ ...momento, az: h.az, alt: h.alt, fov: tope(4 * Math.atan(Math.sqrt(this.W * this.H) / 4 / quiere), 5 * G, 80 * G) }, 2200);
+    }
+    /** Mira hacia algo con los aires puestos, tan de cerca como se pueda. */
+    apunta(o, momento) {
+      const era = { ciclo: this.ciclo, año: this.año, hora: this.hora }; Object.assign(this, momento); this.prepara();
+      const h = this.horizontales(this.#donde(o).v); Object.assign(this, era); this.prepara();
+      this.ve({ ...momento, az: h.az, alt: h.alt, fov: 42 * G }, 2200);
+    }
+    #donde({ tipo, a }) {
+      if (tipo === "errante") { const q = OC.errante(a, this.ahora); return { v: q.v, grados: this.#mide(a, q.d)[1] }; }
+      if (tipo === "luna") return { v: OC.luna(this.cielo, a, this.t, this.hora).v, grados: a.radio * 1.7 };
+      return { v: OC.dondeSoles(this.cielo, this.ahora).find(s => s.i === a.i).v, grados: a.radio * 1.7 };
+    }
+    /** Lo que ocupa un planeta, en radianes de radio: en la vista realista y en la completa. De verdad serían puntos. */
+    #mide(e, d) { return [0.62 * G * (e.tamaño / 5) ** 0.8 * d ** -0.55, 1.55 * G * (e.tamaño / 5) ** 0.85 * d ** -0.3]; }
 
     /* ---- La noche eterna ---- */
 
@@ -114,15 +149,15 @@
      * El tiempo sigue y no amanece: el cielo da una vuelta entera cada `vuelta` segundos, sin final.
      * Con `techo` se mira hacia arriba, sin horizonte. `dibujos`: todas, una (de una en una) o ninguna.
      */
-    eterniza({ vuelta, techo, dibujos }) {
+    eterniza({ vuelta, techo, dibujos, completa = false }) {
       const N = this.cielo.noches;
       if (!this.eterna) {
-        this.antes = { ciclo: this.ciclo, año: this.año, hora: this.hora, az: this.az, alt: this.alt, fov: this.fov, dibujos: this.dibujos };
+        this.antes = { ciclo: this.ciclo, año: this.año, hora: this.hora, az: this.az, alt: this.alt, fov: this.fov, dibujos: this.dibujos, completa: this.completa };
         this.dias = this.ciclo * N + Math.round(this.año * N) + (this.hora - 24) / 24;
         this.elegida = this.encima = this.viaje = this.vez = null; this.corre = false; this.vistas = [];
       }
       const eraTecho = !!this.eterna?.techo;
-      this.eterna = { vuelta, techo, dibujos }; this.dibujos = dibujos !== "ninguna";
+      this.eterna = { vuelta, techo, dibujos }; this.dibujos = dibujos !== "ninguna"; this.completa = completa; this.fov = Math.max(this.fov, 26 * G);
       if (techo && !eraTecho) this.fov = Math.max(this.fov, 84 * G);
       if (!techo && eraTecho) { this.alt = this.antes.alt; this.fov = this.antes.fov; }
       // Sin botones encima de la tierra sobra tierra: se mira algo más arriba.
@@ -227,17 +262,13 @@
       });
     }
     #sobre(p) {
-      const i = p ? this.#cual(p, 14) : null;
-      if (i === this.encima) return;
-      this.encima = i; this.c.style.cursor = i == null ? "" : "pointer"; this.sucio = true;
+      const i = p ? this.#cual(p, 14) : null; this.c.style.cursor = i != null || (p && !this.eterna && this.#astroEn(p, 6)) ? "pointer" : "";
+      if (i !== this.encima) { this.encima = i; this.sucio = true; }
     }
-    /** La luna, el errante o el cometa que haya bajo un punto. */
+    /** La luna, el errante, el sol o el cometa que haya bajo un punto. De los que se tapan, el de delante. */
     #astroEn(p, cerca) {
-      this.prepara();
-      const { cielo } = this, t = this.t + (this.hora - 24) / 24 / cielo.noches, c = OC.cometa(cielo.cometa, t);
-      const todos = [...cielo.lunas.map(a => ({ tipo: "luna", a, v: OC.luna(cielo, a, this.t, this.hora).v })), ...cielo.errantes.map(a => ({ tipo: "errante", a, v: OC.errante(a, t).v })), ...(c ? [{ tipo: "cometa", a: cielo.cometa, v: c.v }] : [])];
       let mejor = null;
-      for (const o of todos) { const q = this.estrella(o.v), d = Math.hypot(q[0] - p[0], q[1] - p[1]) - (o.tipo === "luna" ? 8 : 0); if (q[2] > 0 && this.horizontales(o.v).alt > 0 && d < cerca && (!mejor || d < mejor.d)) mejor = { ...o, d }; }
+      for (const o of this.vistos) { const d = Math.max(0, Math.hypot(o.x - p[0], o.y - p[1]) - o.r); if (d < cerca && (!mejor || d <= mejor.d)) mejor = { ...o, d }; }
       return mejor;
     }
     #luzEn(p) {
@@ -250,7 +281,7 @@
       this.prepara();
       let mejor = null, d = cerca;
       for (const f of this.cielo.figuras) {
-        if (this.horizontales(f.centro).alt < 0) continue;
+        if (this.horizontales(f.centro).alt < 0 && !this.cristal) continue;
         const q = f.estrellas.map(e => this.estrella(e.v));
         for (const [a, b] of f.aristas) {
           if (q[a][2] < 0 || q[b][2] < 0) continue;
@@ -290,6 +321,7 @@
         if (this.hora >= 29) { this.hora = 29; this.corre = false; }
         this.avisa.tiempo(); mueve = true;
       }
+      if (this.k !== +this.completa) { const s = Math.sign(+this.completa - this.k); this.k = tope(this.k + s * dt / 0.9, 0, 1); mueve = true; }
       if (this.eterna) { this.dias += Math.min(1, (ahora - (this.ultimo ?? ahora)) / 1000) / this.eterna.vuelta; Object.assign(this, A.sinAlba(this.dias, this.cielo.noches)); }
       // En reposo solo titilan las estrellas, y con menos fotogramas basta. A la noche eterna, que va despacio, también.
       if (!mueve && ((this.calma && !this.eterna) || ahora - (this.pintado ?? 0) < 45)) { this.ultimo = ahora; return; }
@@ -299,9 +331,10 @@
 
     pinta(s) {
       const { x, W, H } = this, p = this.#paleta(), lento = this.eterna ? 0.45 : 1;       // para dormir, todo parpadea más despacio
-      this.prepara();
+      this.prepara(); this.vistos = [];
       x.setTransform(this.d, 0, 0, this.d, 0, 0);
       x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+      this.soles = OC.dondeSoles(this.cielo, this.ahora);
       this.#fondo(p);
       this.#franja(p, s);
       x.fillStyle = this.dibujoGrano ??= x.createPattern(this.grano, "repeat");
@@ -309,11 +342,14 @@
       this.#estrellas(s * lento);
       if (this.dibujos) this.#figuras(p, s);
       this.#cometa(p);
-      this.#errantes(p);
-      this.#lunas(p);
+      const astros = () => { this.#soles(); this.#rocas(); this.#errantes(p); this.#lunas(p); };
+      // Con el suelo de cristal, los astros van encima de todo: ni él ni el anillo propio los apagan.
+      const encima = this.cristal > 0.5; if (!encima) astros();
+      this.#arco();
       if (this.sonando.length) this.#sonando(p);
       this.#fugaz(s);
       if (!this.eterna?.techo) this.#tierra(p, s * lento);
+      if (encima) astros();
     }
 
     /** Los colores de ahora: mientras se pasa de un cielo a otro, los de en medio. */
@@ -331,14 +367,17 @@
       x.fillStyle = g; x.fillRect(0, 0, W, H);
       // Lo que queda de sol, por el oeste al empezar la noche y por el este al acabar.
       const tarde = Math.max(0, 1 - (this.hora - 19) / 1.6), alba = Math.max(0, 1 - (29 - this.hora) / 1.6), cuanto = Math.max(tarde, alba);
-      if (cuanto > 0) {
-        const c = this.punto(tarde > alba ? 1.5 * Math.PI : Math.PI / 2, -3 * G), r = this.escala * 1.15;
+      this.ocaso = cuanto;
+      if (cuanto > 0) for (const sol of this.soles) {
+        const c = this.punto((tarde > alba ? 1.5 * Math.PI : Math.PI / 2) - sol.x, -3 * G), r = this.escala * 1.15 * (sol.radio / G / 0.75) ** 0.3, [a, b, d] = sol.ocaso, luz = cuanto / this.soles.length ** 0.6;
         if (c[2] > -0.3) {
           const s = x.createRadialGradient(c[0], c[1], 0, c[0], c[1], r);
-          s.addColorStop(0, `rgba(255,176,120,${0.62 * cuanto})`); s.addColorStop(0.35, `rgba(226,138,120,${0.24 * cuanto})`); s.addColorStop(1, "rgba(120,110,160,0)");
+          s.addColorStop(0, `rgba(${a},${b},${d},${0.62 * luz})`); s.addColorStop(0.35, `rgba(${Math.round(a * 0.886)},${Math.round(b * 0.784)},${d},${0.24 * luz})`); s.addColorStop(1, "rgba(120,110,160,0)");
           x.fillStyle = s; x.fillRect(0, 0, W, H);
         }
       }
+      // Sin aire, el cielo es negro.
+      if (this.k) { x.globalAlpha = this.k * 0.96; x.fillStyle = "#020308"; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
     }
 
     #franja(p, s) {
@@ -353,7 +392,7 @@
         c.drawImage(this.mancha, px - r, py - r, 2 * r, 2 * r);
       }
       c.globalAlpha = 1;
-      if (this.aurora) this.#aurora(c, k, this.calma ? 0 : s);
+      if (this.aurora && this.k < 0.5) this.#aurora(c, k, this.calma ? 0 : s);
       const { x } = this;
       x.globalCompositeOperation = "lighter"; x.imageSmoothingQuality = "high";
       x.drawImage(n, 0, 0, this.W, this.H);
@@ -361,7 +400,7 @@
     }
 
     /** Cerca del horizonte hay más aire y se ve peor. Recibe el seno de la altura. */
-    #aire(seno) { return 1 - 0.85 * Math.exp(-Math.max(0, seno) * 7); }
+    #aire(seno) { return 1 - 0.85 * (1 - this.k) * Math.exp(-Math.max(0, seno) * 7); }
 
     #aurora(c, k, s) {
       const a = this.aurora, N = 190;
@@ -378,8 +417,9 @@
     }
 
     #estrellas(s) {
-      const { x, W, H, m, mh, pos, mag } = this, e = this.escala, est = this.cielo.estrellas, crece = tope(Math.sqrt(e / 800), 0.85, 1.5);
-      const lunar = this.cielo.lunas.reduce((l, u) => { const q = OC.luna(this.cielo, u, this.t, this.hora); return Math.max(l, this.horizontales(q.v).alt > 0 ? q.llena * (1 - 0.85 * OC.sombra(u, q).cuanto) * u.radio / G : 0); }, 0);
+      const { x, W, H, m, mh, pos, mag } = this, e = this.escala, est = this.cielo.estrellas, aire = 1 - this.k, { cristal } = this, crece = tope(Math.sqrt(e / 800), 0.85, 1.5);
+      const lunar = this.cielo.lunas.reduce((l, u) => { const q = OC.luna(this.cielo, u, this.t, this.hora); return Math.max(l, this.horizontales(q.v).alt > 0 ? q.llena * (1 - 0.85 * OC.sombra(u, q).cuanto) * u.radio / G : 0); }, 0) * aire;
+      this.lunar = lunar;
       const limite = 6.9 - 1.1 * Math.min(1, lunar);     // con luna llena se ven menos
       x.fillStyle = OC.COLORES[3];
       for (let i = 0; i < this.pol.length; i += 3) {
@@ -396,12 +436,12 @@
         const f = 2 / (1 + z), px = W / 2 + (m[0] * a + m[1] * b + m[2] * c) * f * e, py = H / 2 - (m[3] * a + m[4] * b + m[5] * c) * f * e;
         if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
         const alt = mh[6] * a + mh[7] * b + mh[8] * c;     // seno de la altura
-        if (alt < -0.02) continue;
-        const g = mag[i] + 0.9 * Math.exp(-Math.max(0, alt) * 9), brillo = tope((limite + 0.3 - g) / 7.8, 0, 1);
+        if (alt < -0.02 && !cristal) continue;
+        const g = mag[i] + 0.9 * aire * Math.exp(-Math.max(0, alt) * 9), brillo = tope((limite + 0.3 - g) / 7.8, 0, 1);
         if (brillo <= 0) continue;
-        const pulso = this.calma ? 1 : 1 - (0.1 + 0.3 * Math.exp(-Math.max(0, alt) * 5)) * (0.5 + 0.5 * Math.sin(s * (2.2 + (i % 7) * 0.45) + this.titila[i]));
+        const pulso = this.calma ? 1 : 1 - aire * (0.1 + 0.3 * Math.exp(-Math.max(0, alt) * 5)) * (0.5 + 0.5 * Math.sin(s * (2.2 + (i % 7) * 0.45) + this.titila[i]));
         const r = (0.62 + 3.9 * brillo ** 2) * crece;
-        x.globalAlpha = Math.min(1, 0.26 + 1.75 * brillo) * pulso;
+        x.globalAlpha = Math.min(1, 0.26 + 1.75 * brillo) * pulso * (alt < 0 && cristal ? cristal : 1);
         if (r < 1.05) { x.fillStyle = OC.COLORES[est[i].color]; x.fillRect(px - r * 0.75, py - r * 0.75, r * 1.5, r * 1.5); }
         else { const t = r * 5.6; x.drawImage(this.halos[est[i].color], px - t, py - t, 2 * t, 2 * t); }
       }
@@ -433,7 +473,7 @@
         });
         x.stroke();
         const xs = q.map(a => a[0]), px = (Math.min(...xs) + Math.max(...xs)) / 2, py = Math.max(...q.map(a => a[1])) + 9;
-        if (this.horizontales(f.centro).alt < 0 || (!clara && this.tapado?.(px, py))) continue;
+        if ((this.horizontales(f.centro).alt < 0 && !this.cristal) || (!clara && this.tapado?.(px, py))) continue;
         x.globalAlpha = turno ? 0.75 * turno.luz * ver ** 3 : ver * (clara ? 1 : segunda || sobre ? 0.95 : sel != null ? 0.32 : 0.6);
         x.fillStyle = clara ? p.acento : p.tinta;
         x.font = `italic ${clara ? 19 : 15}px ${OC.LETRA}`;
@@ -456,26 +496,82 @@
       x.globalAlpha = 1;
     }
 
+    /** Hacia dónde queda el sol en la pantalla, visto desde un punto del cielo. */
+    #haciaSol(v, sol, c) { const q = this.estrella(A.unidad(v.map((a, i) => a + 0.02 * (sol[i] - A.punto(v, sol) * a)))); return Math.atan2(q[1] - c[1], q[0] - c[0]); }
+
+    /** Los soles solo se ven sin suelo: de noche están debajo. */
+    #soles() {
+      const { cristal, x } = this; if (!cristal) return;
+      for (const s of this.soles) {
+        const c = this.estrella(s.v), r = s.radio * 2 / (1 + c[2]) * this.escala * 1.7; if (c[2] < -0.2 || c[0] < -6 * r || c[1] < -6 * r || c[0] > this.W + 6 * r || c[1] > this.H + 6 * r) continue;
+        OC.pintaSol(x, s, c[0], c[1], r, cristal); this.vistos.push({ tipo: "sol", a: s, x: c[0], y: c[1], r });
+      }
+    }
+
+    /** Los asteroides que dan vueltas al sol: con aire, un polvillo que apenas se nota. */
+    #rocas() {
+      const { x, W, H, k, cristal } = this, t = 1 + 0.9 * k;
+      x.fillStyle = "#e2d3bb";
+      for (const r of this.cielo.rocas) OC.dondeRocas(r, this.ahora, this.cielo.desde).forEach((v, i) => {
+        const c = this.estrella(v); if (c[2] < 0 || c[0] < 0 || c[1] < 0 || c[0] > W || c[1] > H) return;
+        const alt = A.aplica(this.mh, v)[2]; if (alt < 0 && !cristal) return;
+        const l = r.piedras[i].luz, w = t * (0.7 + 0.8 * l); x.globalAlpha = (0.2 + 0.65 * k) * l * this.#aire(alt) * (alt < 0 ? cristal : 1); x.fillRect(c[0] - w / 2, c[1] - w / 2, w, w);
+      });
+      x.globalAlpha = 1;
+    }
+
+    /**
+     * El anillo de nuestro propio mundo, visto desde el suelo: un arco quieto de este a oeste. A
+     * medianoche la sombra del mundo lo parte por la mitad. Cerca del polo no se ve.
+     */
+    #arco() {
+      const { cielo, k, x } = this, { nuestro } = cielo; if (nuestro.cinturon !== "anillo") return;
+      const lat = this.lat, m = A.porMatriz(this.mm, A.aHorizonte(0, lat)), o = [Math.cos(lat), 0, Math.sin(lat)], ct = Math.cos(this.ts), st = Math.sin(this.ts);
+      const e = A.ecliptica(A.sol(this.ahora + cielo.desde)), sol = [e[0] * ct + e[1] * st, e[1] * ct - e[0] * st, e[2]];
+      const en = (R, a) => this.aPantalla(A.aplica(m, A.unidad([R * Math.cos(a) - o[0], R * Math.sin(a), -o[2]])));
+      const luz = (R, a) => { const d = R * (Math.cos(a) * sol[0] + Math.sin(a) * sol[1]); return d > 0 ? 1 : tope((Math.sqrt(R * R - d * d) - 0.94) / 0.12, 0, 1); };
+      const cerca = this.fov < 60 * G, BANDAS = 14, TONOS = cerca ? 60 : 14, giro = this.cristal ? Math.PI : 1.75, N = Math.round((cerca ? 410 : 104) * 2 * giro), dado = this.dadoArco?.de === cielo.claveMundo ? this.dadoArco : (this.dadoArco = (d => ({ de: cielo.claveMundo, bandas: Array.from({ length: BANDAS }, () => d.entre(0.15, 1)), piedras: Array.from({ length: 1200 }, () => [1.42 + 0.95 * d.r(), d.entre(-Math.PI, Math.PI), d.r()]) }))(OC.azar(cielo.claveMundo, "arco")));
+      const alfa = 0.34 + 0.4 * k; x.fillStyle = "#dccdb2";
+      for (let j = 0; j < BANDAS; j++) {
+        const R = 1.42 + 0.95 * j / BANDAS, S = R + 0.95 / BANDAS, a = i => giro * (2 * i / N - 1); let desde = 0;
+        // Cada banda va en trozos de la misma luz, para que no se vean las juntas.
+        const paso = i => Math.round(TONOS * luz((R + S) / 2, a(i + 0.5)));
+        while (desde < N) {
+          let hasta = desde + 1; const l = paso(desde); while (hasta < N && paso(hasta) === l) hasta++;
+          const arriba = [], abajo = []; for (let i = desde; i <= hasta; i = i < hasta ? Math.min(hasta, i + 5) : i + 1) { const p = en(R, a(i)), q = en(S, a(i)); if (p[2] > -0.25 && q[2] > -0.25) { arriba.push(p); abajo.push(q); } }
+          if (arriba.length > 1) { x.globalAlpha = alfa * dado.bandas[j] * (0.07 + 0.93 * l / TONOS); x.beginPath(); for (const p of arriba) x.lineTo(p[0], p[1]); for (const q of abajo.reverse()) x.lineTo(q[0], q[1]); x.fill(); }
+          desde = hasta;
+        }
+      }
+      x.fillStyle = "#fff6e2";
+      for (const [R, a, l] of dado.piedras) { if (Math.abs(a) > giro) continue; const q = en(R, a), w = 0.8 + 1.3 * l * l; if (q[2] < 0 || q[0] < 0 || q[1] < 0 || q[0] > this.W || q[1] > this.H) continue; x.globalAlpha = (0.2 + 0.7 * l) * (0.6 + 0.4 * k) * (0.06 + 0.94 * luz(R, a)); x.fillRect(q[0], q[1], w, w); }
+      x.globalAlpha = 1;
+    }
+
     #lunas(p) {
-      const { x } = this;
+      const { x, k, cristal } = this;
       for (const l of this.cielo.lunas) {
         const u = OC.luna(this.cielo, l, this.t, this.hora), c = this.estrella(u.v), roja = u.llena > 0.9 ? OC.sombra(l, u) : null;
         if (c[2] < 0) continue;
-        const r = Math.max(7, l.radio * 2 / (1 + c[2]) * this.escala * 1.7);
+        const r = Math.max(7, l.radio * 2 / (1 + c[2]) * this.escala * 1.7), sale = this.horizontales(u.v).alt > -2 * r / this.escala;
         if (c[0] < -9 * r || c[1] < -9 * r || c[0] > this.W + 9 * r || c[1] > this.H + 9 * r) continue;
-        const hacia = this.estrella(A.unidad(u.v.map((a, i) => a + 0.02 * (u.sol[i] - A.punto(u.v, u.sol) * a)))), giro = Math.atan2(hacia[1] - c[1], hacia[0] - c[0]);
-        x.globalCompositeOperation = "lighter"; x.globalAlpha = 0.34 * u.llena * (1 - 0.75 * (roja?.cuanto ?? 0));
+        if (sale || cristal) this.vistos.push({ tipo: "luna", a: l, x: c[0], y: c[1], r });
+        const giro = this.#haciaSol(u.v, u.sol, c);
+        x.globalCompositeOperation = "lighter"; x.globalAlpha = 0.34 * u.llena * (1 - 0.75 * (roja?.cuanto ?? 0)) * (1 - 0.8 * k);
         x.drawImage(this.mancha, c[0] - 8 * r, c[1] - 8 * r, 16 * r, 16 * r);
         x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
         x.save(); x.translate(c[0], c[1]); x.rotate(giro);
         x.fillStyle = p.medio; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill();
         x.fillStyle = l.tono; x.globalAlpha = 0.07; x.fill(); x.globalAlpha = 1;
+        // Con aspecto propio, o sin aire, se le ve la cara de verdad.
+        if (l.aspecto || k) { x.save(); x.rotate(-giro); OC.pintaOrbe(x, OC.bola({ aspecto: l.aspecto ?? "rocoso", semilla: l.semilla }, l.aspecto ? null : l.tono), 0, 0, r, { giro, llena: u.llena, alfa: l.aspecto ? 1 : k, fondo: k, d: this.d }); x.restore(); }
+        x.globalAlpha = l.aspecto ? 0 : 1 - k; x.fillStyle = l.tono;
         // La parte con luz: media circunferencia del lado del sol y una elipse que la completa o la muerde.
         x.beginPath(); x.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
         const e = 2 * u.llena - 1;
         x.ellipse(0, 0, Math.abs(e) * r, r, 0, Math.PI / 2, -Math.PI / 2, e < 0);
         x.fill(); x.clip();
-        x.rotate(-giro); x.fillStyle = p.medio; x.globalAlpha = 0.13;
+        x.rotate(-giro); x.fillStyle = p.medio; x.globalAlpha = l.aspecto ? 0 : 0.13 * (1 - k);
         for (const [a, b, t] of l.mares) { x.beginPath(); x.arc(a * r, b * r, t * r, 0, TAU); x.fill(); }
         if (roja?.cuanto) {          // la sombra del mundo: por dentro no es negra, es del color de todos los atardeceres a la vez
           const q = this.estrella(roja.centro), a = Math.atan2(q[1] - c[1], q[0] - c[0]), d = roja.d / l.radio * r, R = OC.SOMBRA / l.radio * r;
@@ -490,18 +586,27 @@
       }
     }
 
+    #brillo(tono, nucleo) { const n = tono + nucleo; return this.luces.get(n) ?? this.luces.set(n, destello(tono, nucleo)).get(n); }
     /** Los errantes no titilan: así se los distingue. */
     #errantes(p) {
-      const { x, W, H } = this;
-      x.textAlign = "center"; x.textBaseline = "top";
-      for (const e of this.cielo.errantes) {
-        const q = OC.errante(e, this.t + (this.hora - 24) / 24 / this.cielo.noches), c = this.estrella(q.v), alt = A.aplica(this.mh, q.v)[2];
-        if (c[2] < 0 || alt < -0.01 || c[0] < -30 || c[1] < -30 || c[0] > W + 30 || c[1] > H + 30) continue;
-        const r = tope(4.6 - 0.62 * q.m, 2.6, 6.4) * tope(Math.sqrt(this.escala / 800), 0.85, 1.4), t = r * 5.2;
-        x.globalAlpha = this.#aire(alt);
-        x.drawImage(this.luces.get(e.tono) ?? this.luces.set(e.tono, destello(e.tono, true)).get(e.tono), c[0] - t, c[1] - t, 2 * t, 2 * t);
+      const { x, W, H, k, cristal } = this, t = this.ahora, sol = A.ecliptica(A.sol(t + this.cielo.desde)), va = (a, b) => a + (b - a) * k;
+      for (const { e, q } of this.cielo.errantes.map(e => ({ e, q: OC.errante(e, t) })).sort((a, b) => b.q.d - a.q.d)) {
+        const c = this.estrella(q.v), alt = A.aplica(this.mh, q.v)[2], [lejos, cerca] = this.#mide(e, q.d), zoom = this.escala * 2 / (1 + c[2]), r = va(Math.max(2, lejos * zoom), Math.max(6.5, cerca * zoom)), m = r * 5 + 30;
+        if (c[2] < 0 || (alt < -0.01 && !cristal) || c[0] < -m || c[1] < -m || c[0] > W + m || c[1] > H + m) continue;
+        // Cuanto más lejos, con más aire o con más luz alrededor, más se transparenta.
+        const aire = this.#aire(alt), ve = tope(0.9 - 0.36 * Math.log10(q.d), 0.32, 0.95) * aire * (1 - 0.35 * Math.min(1, this.lunar)) * (1 - 0.5 * this.ocaso), bajo = alt < 0 ? cristal : 1;
+        // De lejos es una luz con halo; al crecer el disco, el halo se queda detrás y pierde el centro.
+        const punta = tope((4.4 - r) / 1.8, 0, 1) * (1 - k), h = tope(4.6 - 0.62 * q.m, 2.6, 6.4) * tope(Math.sqrt(this.escala / 800), 0.85, 1.4), g = Math.max(h * 5.2, r * 2.6);
+        if (punta) { x.globalAlpha = aire * punta; x.drawImage(this.#brillo(e.tono, true), c[0] - h * 5.2, c[1] - h * 5.2, h * 10.4, h * 10.4); }
+        x.globalAlpha = aire * (1 - punta) * va(0.3, 0.12) * bajo; x.drawImage(this.#brillo(e.tono, false), c[0] - g, c[1] - g, 2 * g, 2 * g); x.globalAlpha = 1;
+        if (k < 0.5) x.globalCompositeOperation = "lighter";
+        const lunas = OC.pintaPlaneta(x, e, c[0], c[1], r, { dias: t * this.cielo.noches, alfa: va(ve, 1) * bajo, fondo: k, giro: this.#haciaSol(q.v, sol, c), llena: q.llena, d: this.d, minima: va(0.7, 1.1) });
+        x.globalCompositeOperation = "source-over";
+        this.vistos.push({ tipo: "errante", a: e, x: c[0], y: c[1], r }); if (k > 0.5) for (const [l, lx, ly, lr] of lunas) this.vistos.push({ tipo: "lunita", a: l, de: e, x: lx, y: ly, r: lr });
         if (!this.dibujos || !this.rotula || this.tapado?.(c[0], c[1])) continue;
-        x.font = `italic 14px ${OC.LETRA}`; x.fillStyle = p.tinta; x.globalAlpha = 0.7; x.fillText(e.nombre, c[0], c[1] + r + 6);
+        const abajo = e.cinturon === "anillo" ? r * Math.max(1, 2.34 * Math.hypot(Math.sin(e.inclina), e.abre)) : r;
+        x.textAlign = "center"; x.textBaseline = "top"; x.font = `italic ${r > 40 ? 18 : 14}px ${OC.LETRA}`; x.fillStyle = p.tinta; x.globalAlpha = 0.7 * bajo; x.fillText(e.nombre, c[0], c[1] + abajo + 6);
+        if (r > 34 && k > 0.5) { x.font = `italic 13px ${OC.LETRA}`; for (const [l, lx, ly, lr] of lunas) x.fillText(l.nombre, lx, ly + lr + 4); }
       }
       x.globalAlpha = 1;
     }
@@ -523,7 +628,8 @@
       const q = OC.cometa(this.cielo.cometa, this.t + (this.hora - 24) / 24 / this.cielo.noches);
       if (!q) return;
       const c = this.estrella(q.v), f = this.estrella(q.punta), alt = A.aplica(this.mh, q.v)[2], { x } = this;
-      if (c[2] < 0.05 || f[2] < 0.05 || alt < -0.06) return;
+      if (c[2] < 0.05 || f[2] < 0.05 || (alt < -0.06 && !this.cristal)) return;
+      this.vistos.push({ tipo: "cometa", a: this.cielo.cometa, x: c[0], y: c[1], r: 6 });
       const luz = tope((5.4 - q.m) / 5, 0.1, 1) * this.#aire(alt), dx = f[0] - c[0], dy = f[1] - c[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
       x.globalCompositeOperation = "lighter";
       const color = rgb(this.cielo.cometa.tono).join(",");
@@ -547,7 +653,8 @@
 
     /** De vez en cuando cae una. En las noches de lluvia caen muchas, y todas vienen del mismo sitio. */
     #fugaz(s) {
-      if (this.calma) return;
+      // Las estrellas fugaces se encienden en el aire: sin aire, no hay.
+      if (this.calma || this.k > 0.5) { this.fugaces = []; return; }
       const { cielo, x } = this, t0 = this.t;
       let lluvia = null, fuerza = 0;
       for (const l of cielo.lluvias) { const f = OC.cae(l, cielo.noches, t0); if (f > fuerza && this.horizontales(l.origen).alt > 0.05) { fuerza = f; lluvia = l; } }
@@ -577,6 +684,17 @@
     }
 
     #tierra(p, s) {
+      const { cristal, x, W, H, d } = this; if (!cristal) { this.#suelos(p, s); return; }
+      // De cristal: se pinta aparte y se echa por encima, casi transparente.
+      const v = this.vidrio ??= lienzo(2); if (v.width !== this.c.width || v.height !== this.c.height) { v.width = this.c.width; v.height = this.c.height; }
+      const y = v.getContext("2d"); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, v.width, v.height); y.setTransform(d, 0, 0, d, 0, 0);
+      this.x = y; this.#suelos(p, s); this.x = x;
+      x.globalAlpha = 1 - 0.72 * cristal; x.drawImage(v, 0, 0, W, H);
+      x.strokeStyle = p.tinta; x.lineWidth = 1; x.globalAlpha = 0.28 * cristal; x.beginPath();
+      for (let i = 0, sigue = false; i <= 240; i++) { const q = this.punto(i / 240 * TAU, 0); if (q[2] < -0.2) { sigue = false; continue; } if (sigue) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); sigue = true; }
+      x.stroke(); x.globalAlpha = 1;
+    }
+    #suelos(p, s) {
       // De viaje, la tierra que se deja se hunde y la que viene se levanta.
       const v = this.viejo, a = v ? this.paso.t : 1, antes = v && a < 0.5, hunde = (v ? (antes ? a : 1 - a) * 2 : 0) ** 2 * 24 * G;
       const actual = this.tierra;
@@ -588,9 +706,9 @@
       const { x, W, H } = this;
       const mezcla = t => { const a = rgb(p.lejos), b = rgb(t < 0 ? p.bajo : p.suelo); t = Math.abs(t); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; };
       const perfil = h => {
-        // El suelo es todo lo que queda fuera de la línea del horizonte, que rodea el cielo entero.
-        x.beginPath(); x.rect(-10, -10, W + 20, H + 20);
-        const aqui = Math.round(this.az / TAU * PASOS);
+        // El suelo es todo lo que queda fuera de la línea del horizonte, que rodea el cielo entero. Mirando hacia abajo es al revés: queda dentro.
+        const aqui = Math.round(this.az / TAU * PASOS), detras = h[((aqui + PASOS / 2) % PASOS + PASOS) % PASOS] - hunde;
+        x.beginPath(); if (this.alt > -detras) x.rect(-10, -10, W + 20, H + 20);
         for (let j = -PASOS / 2; j < PASOS / 2;) {
           const i = ((aqui + j) % PASOS + PASOS) % PASOS, q = this.punto(i / PASOS * TAU, h[i] - hunde);
           if (j === -PASOS / 2) x.moveTo(q[0], q[1]); else x.lineTo(q[0], q[1]);

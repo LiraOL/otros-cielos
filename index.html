@@ -24,6 +24,7 @@
 
 <nav aria-label="Ver">
   <button type="button" id="abre-mapa">Mapa</button>
+  <button type="button" id="abre-sistema">Sistema</button>
   <button type="button" id="abre-cuaderno" aria-expanded="false" aria-controls="cuaderno">Leyendas</button>
   <button type="button" id="abre-almanaque">Almanaque</button>
   <button type="button" id="abre-libro">Libro</button>
@@ -37,6 +38,7 @@
   <p class="aviso"></p>
   <p class="explica"></p>
   <details id="otras"><summary>Lo que ven otras gentes</summary><ul></ul></details>
+  <div class="botones" id="del-astro" hidden><button type="button" id="acercate">Verlo de cerca</button><button type="button" id="en-sistema">Cambiarlo</button></div>
   <div class="pasa"><button type="button" id="antes">Anterior</button><button type="button" id="despues">Siguiente</button></div>
 </aside>
 
@@ -84,6 +86,7 @@
     <button type="button" id="abre-eterna"><span class="ancho">Noche eterna</span><span class="estrecho">Eterna</span></button>
     <button type="button" id="sonido" aria-pressed="false">Sonido</button>
     <button type="button" id="dibujos" aria-pressed="true">Dibujos</button>
+    <button type="button" id="completa" aria-pressed="false">Visión completa</button>
   </div>
   <label class="tiempo"><span>Hora <output id="dice-hora"></output></span>
     <input id="hora" type="range" min="19" max="29" step="0.0834"></label>
@@ -112,6 +115,23 @@
     <button type="button" class="baja-png">Descargar imagen</button>
     <button type="button" class="baja-svg">Descargar SVG</button>
     <button type="button" class="imprime">Imprimir</button>
+    <button type="button" class="fuera">Cerrar</button>
+  </div>
+</dialog>
+
+<dialog id="hoja-sistema" class="hoja" aria-label="Sistema solar">
+  <div id="fila" role="group" aria-label="Del sol hacia fuera"><div><canvas aria-hidden="true"></canvas></div></div>
+  <canvas id="retrato" aria-hidden="true"></canvas>
+  <div id="cuerpo"><h2></h2><p class="dice" aria-live="polite"></p><form autocomplete="off"></form></div>
+  <div class="acciones">
+    <button type="button" id="ver-cuerpo" class="fuerte">Verlo en el cielo</button>
+    <button type="button" id="mas-cerca">Acercarlo al sol</button>
+    <button type="button" id="mas-lejos">Alejarlo del sol</button>
+    <button type="button" id="otro-dibujo">Dibujarlo de otra manera</button>
+    <button type="button" id="como-salio">Dejarlo como salió</button>
+    <button type="button" id="quita-planeta">Quitar este planeta</button>
+    <button type="button" id="mas-planetas">Añadir un planeta</button>
+    <button type="button" id="deshace">Deshacer</button>
     <button type="button" class="fuera">Cerrar</button>
   </div>
 </dialog>
@@ -145,6 +165,7 @@
 <script src="src/formas.js"></script>
 <script src="src/leyendas.js"></script>
 <script src="src/errantes.js"></script>
+<script src="src/sistema.js"></script>
 <script src="src/tierra.js"></script>
 <script src="src/mundo.js"></script>
 <script src="src/cielo.js"></script>
@@ -154,12 +175,14 @@
 <script src="src/almanaque.js"></script>
 <script src="src/libro.js"></script>
 <script src="src/encuaderna.js"></script>
+<script src="src/orbes.js"></script>
 <script src="src/sonido.js"></script>
 <script src="src/noche.js"></script>
 <script src="src/vista.js"></script>
 <script src="src/app.js"></script>
 <script src="src/taller.js"></script>
 <script src="src/hojas.js"></script>
+<script src="src/planetario.js"></script>
 <script src="src/eterna.js"></script>
 </body>
 </html>

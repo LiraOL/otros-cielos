@@ -379,7 +379,7 @@
           `—¿Tú el cielo lo miras desde fuera o desde dentro? —me preguntó.`,
           `Volvió a poner el forro en su sitio, me echó el abrigo por encima de la cabeza, como cuando llueve, y me sacó a la calle. Me colocó de espaldas a un farol. La luz pasaba por los agujeros de la aguja, y vistas desde ahí debajo las estrellas estaban al revés que en la mesa. Al revés que en la mesa y al derecho que en el cielo.`,
           { forro: "dentro" },
-          vista ? `Levanté una esquina para mirar y allí estaban, encima del tejado de enfrente. Las ${n}.` : `—Ahora no salen de noche —me dijo—. Van con el sol. Espera unas semanas y mira ${{ 0: "al sur", 1: "hacia arriba" }[p.f.altura > 60 ? 1 : 0]}. Esperé. Allí estaban las ${n}.`,
+          vista ? `Levanté una esquina para mirar y allí estaban, encima del tejado de enfrente. Las ${n}.` : `—Ahora no salen de noche —me dijo—. Van con ${home.soles.length > 1 ? "los soles" : "el sol"}. Espera unas semanas y mira ${{ 0: "al sur", 1: "hacia arriba" }[p.f.altura > 60 ? 1 : 0]}. Esperé. Allí estaban las ${n}.`,
           `Las había tenido delante toda la vida. En ${home.nombre}, ${reparto}. Las estrellas las conocía. Lo que no conocía eran las líneas.`,
           f1 ? `—¿Y qué es? —pregunté.` : `—¿Y qué son? —pregunté.`,
           f1 ? `—Para nosotros, ${letra(f1.c, true)} son ${f1.f.corto.del}. Pero eso no es ${f1.f.corto.el} —dijo, mirando las puntadas—. Eso es de otra gente.` : `—Para nosotros, nada —dijo, mirando las puntadas—. Pero para quien lo cosió, sí.`);
@@ -433,7 +433,7 @@
         `Cuando se le pasó, me contó lo ${f.del}. Es esto:`, { cita: p.f.leyenda }, { figura: p.f, marca: p.suyas },
         `—Cuando se fue le dije que dejaría la luz puesta.`, `—¿Todas las noches?`, `—Las de luna llena también. Por no perder la costumbre.`,
         `Me acordé de ${p.sitios.length > 3 ? `${lugares[p.sitios[1]].nombre} y de ${lugares[p.sitios[p.sitios.length - 2]].nombre}` : lugares[p.sitios[Math.max(1, p.sitios.length - 2)]].nombre}. En todos los sitios donde había dormido quedaba siempre una luz encendida. En ${home.nombre} también hay una, y yo había creído toda la vida que era alguien que no podía dormir.`,
-        vista ? `Aquella noche la apagó. Salimos a la puerta, a oscuras, y ${f.el} estaba justo donde tenía que estar.` : `Aquella noche la apagó. Salimos a la puerta, a oscuras. ${f.El} no había salido: en esa época va con el sol. Me dijo que daba igual, que sabía dónde estaba.`,
+        vista ? `Aquella noche la apagó. Salimos a la puerta, a oscuras, y ${f.el} estaba justo donde tenía que estar.` : `Aquella noche la apagó. Salimos a la puerta, a oscuras. ${f.El} no había salido: en esa época va con ${home.soles.length > 1 ? "los soles" : "el sol"}. Me dijo que daba igual, que sabía dónde estaba.`,
         ...(vista ? [{ estampa: { ...llegada, hora: vista.hora, az: vista.az, marca: p.f, apagada: true } }] : []),
         `A la noche siguiente volvió a encenderla.`, `—Por si viene alguien más —dijo.`, { pausa: true },
         `Me quedé todo el ${{ primavera: "verano", verano: "otoño", otoño: "invierno", invierno: "tiempo que quiso la nieve" }[OC.estacion(noche / N + home.desde).nombre]}. Antes de irme descosió el forro y me preguntó qué se ve desde ${home.nombre}. Se lo dibujé: ${alta.corto.el}, que pasa justo por encima de los tejados. ${Mayus(letra(alta.estrellas.length, true))} estrellas. ${alta.corto.fem ? "La" : "Lo"} cosió al lado de la otra, con el hilo que tenía, por la parte de atrás, donde no ${alta.corto.lo} ve nadie.`,

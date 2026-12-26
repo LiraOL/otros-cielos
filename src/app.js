@@ -29,7 +29,7 @@
       for (const k of ["suelo", "tinta", "acento", "lejos"]) raiz.setProperty(`--${k}`, c[k]);
       document.querySelector("meta[name=theme-color]").content = c.alto;
       document.title = `El cielo de ${nombreEntero()}`;
-      $("resumen").textContent = OC.resumen(cielo);
+      $("resumen").textContent = `${OC.resumen(cielo)} ${OC.deSoles(cielo)}`.trim();
       ficha.hidden = true;
       vista.pon(cielo, animado && otro);
       if (!mismoMundo) vista.ciclo = 0;
@@ -92,15 +92,26 @@
 
   /* ---- Una figura, o cualquier otra luz ---- */
 
-  function ficha_(titulo, leyenda, { aviso = "", explica = "", figura = false } = {}) {
+  function ficha_(titulo, leyenda, { aviso = "", explica = "", figura = false, astro = null } = {}) {
     ficha.querySelector("h2").textContent = titulo;
     ficha.querySelector(".leyenda").textContent = leyenda;
     ficha.querySelector(".aviso").textContent = aviso;
     ficha.querySelector(".explica").textContent = explica;
     ficha.querySelector(".pasa").hidden = $("otras").hidden = !figura;
+    $("del-astro").hidden = !astro; $("en-sistema").hidden = astro?.tipo === "luna"; deCerca = astro;
     $("otras").open = false; ficha.scrollTop = 0;
     ficha.hidden = paneles.some(p => !p.hidden);
   }
+  // Lo que hay en la ficha, si es algo a lo que se pueda acercar uno.
+  let deCerca = null;
+  function acercate(o) { suelta(); clearTimeout(giro); vista.corre = false; vista.acercate(o); marcaCompleta(); }
+  /** Lleva a un momento en que se ve algo, sin cambiar de manera de mirar, y dice lo que es. */
+  function señala(o, momento) { suelta(); clearTimeout(giro); vista.corre = false; if (vista.completa) vista.acercate(o, momento); else vista.apunta(o, momento); diAstro(o); }
+  function marcaCompleta() { $("completa").setAttribute("aria-pressed", String(vista.completa)); }
+  $("completa").addEventListener("click", () => { clearTimeout(giro); vista.ponCompleta(!vista.completa); marcaCompleta(); });
+  $("acercate").addEventListener("click", () => acercate(deCerca));
+  $("en-sistema").addEventListener("click", () => { const { a, tipo } = deCerca; suelta(); pagina.alSistema(tipo === "sol" ? "sol" : a.i); });
+
   function elige(i) {
     const f = cielo.figuras[i];
     ficha_(f.nombre.El, f.leyenda, { aviso: f.aviso ?? "", explica: f.explica, figura: true });
@@ -117,16 +128,20 @@
     else if (luz) { suelta(); ficha_("Una luz", `Alguien sigue despierto en ${cielo.nombre}. No sale en la carta, pero ahí está todas las noches.`); }
     else if (i == null) suelta(); else elige(i);
   }
-  function diAstro({ tipo, a }) {
+  function diAstro({ tipo, a, de }) {
     const N = cielo.noches, noches = n => `${n} noches`;
     if (tipo === "luna") {
       const u = OC.luna(cielo, a, vista.t, vista.hora), llena = u.llena > 0.97 ? "Esta noche está llena" : u.llena < 0.03 ? "Esta noche es nueva" : `Esta noche está ${u.crece ? "creciendo" : "menguando"}`;
       let faltan = 0; for (let n = 1; n < 80 && !faltan; n++) { const k = d => OC.luna(cielo, a, vista.t + d / N, 24).llena; if (k(n) > 0.9 && k(n) >= k(n - 1) && k(n) >= k(n + 1)) faltan = n; }
-      ficha_(a.nombre, `Da la vuelta entera en ${noches(Math.round(a.periodo))}. ${llena}.`, { explica: faltan ? `Llena otra vez en ${noches(faltan)}.` : "" });
+      ficha_(a.nombre, `Da la vuelta entera en ${noches(Math.round(a.periodo))}. ${llena}.`, { explica: `${a.aspecto ? `Es un mundo ${OC.ASPECTOS[a.aspecto].dice}. ` : ""}${faltan ? `Llena otra vez en ${noches(faltan)}.` : ""}`, astro: { tipo, a } });
     } else if (tipo === "errante") {
       const l = d => OC.errante(a, vista.t + d / N).lon, atras = OC.astro.giro(l(1) - l(-1)) < 0, años = a.periodo;
-      ficha_(a.nombre, "Es un errante: no titila, y cada noche está un poco más allá entre las estrellas.", { explica: `Tarda ${años < 0.95 ? `${Math.round(años * N)} noches` : años < 1.5 ? "algo más de un año" : `${Math.round(años)} años`} en dar la vuelta.${atras ? " Estas semanas va hacia atrás: es el mundo quien lo adelanta." : ""}` });
-    } else ficha_(a.nombre, `El cometa. Vuelve cada ${Math.round(a.periodo)} años y se queda unas semanas.`, { explica: "La cola no señala de dónde viene, sino dónde está el sol: siempre apunta al lado contrario." });
+      ficha_(a.nombre, "Es un errante: no titila, y cada noche está un poco más allá entre las estrellas.", { astro: { tipo, a }, explica: `${OC.deCerca(a)} Tarda ${años < 0.95 ? `${Math.round(años * N)} noches` : años < 1.5 ? "algo más de un año" : `${Math.round(años)} años`} en dar la vuelta.${atras ? " Estas semanas va hacia atrás: es el mundo quien lo adelanta." : ""}` });
+    } else if (tipo === "sol") {
+      const solo = cielo.soles.length === 1;
+      ficha_(solo ? "El sol" : "Uno de los soles", `Una estrella ${OC.ESTRELLA[a.tipo].nombre.toLowerCase()}. De noche está debajo del suelo, alumbrando la otra mitad del mundo.`, { explica: solo ? "" : "Da vueltas con los demás alrededor de un punto en el que no hay nada. Pasan cerca, pero no se tocan.", astro: { tipo, a } });
+    } else if (tipo === "lunita") ficha_(a.nombre, `Es una de las lunas de ${de.nombre}. A simple vista no se distingue de él.`, { explica: `Un mundo ${OC.ASPECTOS[a.aspecto].dice}.` });
+    else ficha_(a.nombre, `El cometa. Vuelve cada ${Math.round(a.periodo)} años y se queda unas semanas.`, { explica: `La cola no señala de dónde viene, sino dónde ${cielo.soles.length > 1 ? "están los soles" : "está el sol"}: siempre apunta al lado contrario.` });
   }
 
   // Lo que otras gentes ven en las mismas estrellas. Hay que hacer sus cielos, así que solo si se pide.
@@ -225,8 +240,8 @@
   function empieza() {
     const noche = Math.round(vista.año * cielo.noches) % cielo.noches;
     pagina.despeja(); vista.corre = false;
-    cuento = { pasos: OC.noche(cielo, vista.ciclo, noche), i: -1, año: noche / cielo.noches, antes: { fov: vista.fov, dibujos: vista.dibujos }, quieto: false };
-    vista.dibujos = true;
+    cuento = { pasos: OC.noche(cielo, vista.ciclo, noche), i: -1, año: noche / cielo.noches, antes: { fov: vista.fov, dibujos: vista.dibujos, completa: vista.completa }, quieto: false };
+    vista.dibujos = true; vista.completa = false;
     document.body.classList.add("contando"); $("cuento").hidden = false; $("calla").textContent = "Pausa";
     sigue(); $("sigue").focus({ preventScroll: true });
   }
@@ -255,7 +270,7 @@
     if (!cuento) return;
     clearTimeout(cuento.reloj); clearTimeout(cuento.entra);
     const { antes } = cuento; cuento = null;
-    vista.elegida = null; vista.dibujos = antes.dibujos; vista.ve({ fov: antes.fov, hora: Math.min(vista.hora, 28.2) }, 1200);
+    vista.elegida = null; vista.dibujos = antes.dibujos; vista.completa = antes.completa; vista.ve({ fov: antes.fov, hora: Math.min(vista.hora, 28.2) }, 1200);
     document.body.classList.remove("contando"); $("cuento").hidden = true; $("cuento").querySelector(".texto").classList.remove("se-ve");
     diTiempo(); $("cuenta").focus({ preventScroll: true });
   }
@@ -264,6 +279,6 @@
   $("sigue").addEventListener("click", sigue);
   $("acaba").addEventListener("click", calla);
 
-  const pagina = OC.pagina = { vista, sonido, get cielo() { return cielo; }, get mundo() { return OC.mundo(cielo.nombreMundo, cielo.ajustes); }, pon, aqui, viaja, aNoche, elige, entrada, nodo, enlaza, alCambiar() {}, despeja() { clearTimeout(giro); for (const p of paneles) abre(false, p); suelta(); } };
+  const pagina = OC.pagina = { vista, sonido, get cielo() { return cielo; }, get mundo() { return OC.mundo(cielo.nombreMundo, cielo.ajustes); }, pon, aqui, viaja, aNoche, elige, acercate, señala, entrada, nodo, enlaza, alCambiar() {}, alSistema() {}, despeja() { clearTimeout(giro); for (const p of paneles) abre(false, p); suelta(); } };
   if (!ponPedido({ animado: false })) pon(INICIO, { animado: false });
 })(globalThis.OC ??= {});

@@ -14,6 +14,7 @@ En [liraol.github.io/otros-cielos](https://liraol.github.io/otros-cielos/), o de
 
 - **Arrastra** para mirar alrededor y usa la rueda o dos dedos para acercarte. Con el teclado, las flechas, `+` y `-`.
 - **Toca una figura** para leer su leyenda. Si esa noche no se ve, el cielo gira hasta una en que sí. También se pueden tocar las lunas, los planetas y el cometa.
+- **Visión completa** quita el aire y el suelo para ver bien los planetas y los soles.
 - **La dirección guarda el sitio.** Quien la abra verá el mismo cielo que tú, con los ajustes que lleve.
 
 ## Las leyendas son verdad
@@ -54,6 +55,30 @@ Los eclipses, las lluvias de estrellas, los cruces de planetas y las vueltas del
 
 ![El cometa Trutun sobre Madrid en el año 906](docs/cometa.jpg)
 
+## El sistema solar
+
+**Sistema** pone los soles y los planetas en fila, del más cercano al más lejano, y dice en cuál estás. Al tocar uno se cambia lo que haga falta.
+
+![La hoja del sistema de Aldor: dos soles, siete planetas y, debajo, lo que se puede cambiar de Coloso](docs/sistema.jpg)
+
+- **Soles:** de uno a cuatro, cada uno rojo, naranja, amarillo, blanco o azul, y de pequeño a enorme. Dan vueltas juntos y no se chocan nunca. Su color se queda en el cielo cuando se ponen.
+- **Cada planeta:** su nombre, su aspecto (boscoso, marítimo, continental, desértico, congelado, de magma, rocoso, gaseoso o venenoso), su tamaño del 1 al 10, sus lunas y su cinturón de asteroides, que puede ir alrededor del planeta o dando vueltas al sol detrás de su órbita.
+- **Cada luna:** su nombre, su aspecto y su tamaño.
+- **El tuyo** también: qué puesto ocupa, de qué es, cuánto mide y si tiene un anillo, que desde el suelo se ve como un arco de lado a lado del cielo.
+
+Se pueden añadir, quitar y cambiar de órbita. Los demás se quedan como estaban, y ninguna estrella se mueve. Si algo no convence, **Deshacer**.
+
+### Dos maneras de mirar
+
+![El mismo planeta en la visión realista, pequeño y traslúcido, y en la completa, grande y nítido](docs/visiones.jpg)
+
+- **La realista** es la de siempre. Los planetas se transparentan: se ven menos cuanto más lejos están, cuanto más bajos van y cuanta más luz hay en el cielo. Con la rueda se les distingue el disco.
+- **La completa** quita la atmósfera y vuelve el suelo de cristal. Se ven los planetas enteros, con sus anillos y sus lunas, y los soles, que de noche están debajo de los pies. **Verlo de cerca**, en la ficha de cada uno, lleva hasta él.
+
+![El sistema de Aldor en la visión completa, con los soles, cuatro planetas y los asteroides](docs/completa.jpg)
+
+Las órbitas y las fases se calculan. El tamaño está exagerado: a esa distancia serían puntos.
+
 ## Una noche contada
 
 **Contar la noche** cuenta la que está puesta, desde que se pone el sol hasta que sale: cuándo aparece cada luna, qué fiesta es, qué figuras pasan por encima y qué se dice de ellas. Dura unos dos minutos.
@@ -71,6 +96,7 @@ Los eclipses, las lluvias de estrellas, los cruces de planetas y las vueltas del
 - **El cielo da una vuelta** cada 20 minutos, cada hora, cada 3 horas o cada 24, como el de verdad.
 - **En la pared o en el techo.** En el techo no hay horizonte: se mira justo hacia arriba.
 - **Las constelaciones** salen de una en una, todas a la vez o ninguna.
+- **La visión** puede ser la realista o la completa, sin aire.
 - **El brillo** se puede bajar, y el sonido se queda solo con el viento, el mar o los grillos.
 
 Es el cielo de ese mundo, que sigue su curso: las lunas crecen y menguan, los planetas se mueven y el cometa vuelve cuando le toca. Al salir, la fecha es la que habías dejado.
@@ -93,7 +119,8 @@ El viaje se puede seguir en el mapa y en el almanaque: los caminos, los días, l
 
 | | Qué se puede fijar |
 |---|---|
-| El cielo | Cuántas lunas hay y, de cada una, su nombre, lo que tarda en dar la vuelta, qué noche está llena, su tamaño y su color. Los planetas, el cometa, las lluvias de estrellas, cuántas constelaciones y si una estrella señala el norte |
+| El cielo | Cuántas lunas hay y, de cada una, su nombre, lo que tarda en dar la vuelta, qué noche está llena, su tamaño, su aspecto y su color. Los planetas, el cometa, las lluvias de estrellas, cuántas constelaciones y si una estrella señala el norte |
+| El sistema solar | Los soles, y cada planeta con sus lunas y sus asteroides. Se diseña en **Sistema** |
 | El calendario | El año en que estás, cuántas noches tiene, en qué estación empieza, tus meses con sus días y los días de la semana |
 | La tierra | El pueblo principal, el clima, la latitud, cuánta tierra firme hay, cuántos pueblos, los nombres de los que ya tienes y las gentes o razas |
 
@@ -109,6 +136,7 @@ La semilla es un texto cualquiera y, si no pones ninguna, es el propio nombre. C
 
 ```
 #Vela Alta, Aldor&semilla=sorani-414&casa=Vela Alta&lunas=2&luna=Selene:30.4:12:enorme,Roja:9:3:chica&era=1492
+#Aldor&soles=2&sol=naranja:grande,azul:chica&aqui=3&planetas=6&planeta=Brasa:magma:4,Bruma:venenoso:6,Coloso:gaseoso:10:anillo:4
 ```
 
 ## En una partida de rol
@@ -135,6 +163,7 @@ JavaScript sin dependencias ni compilación.
 | `src/leyendas.js` | Las leyendas y la gente que las cuenta |
 | `src/lengua.js` | Nombres de estrellas, de lunas y de sitios |
 | `src/errantes.js` | Planetas, cometa, lluvias de estrellas y eclipses |
+| `src/sistema.js` | Los soles, los asteroides y cómo es cada planeta de cerca |
 | `src/tierra.js` | Relieve, clima, ríos y lagos |
 | `src/mundo.js` | Pueblos, gentes, caminos y regiones |
 | `src/almanaque.js` | Meses, fiestas y crónica |
@@ -142,18 +171,20 @@ JavaScript sin dependencias ni compilación.
 | `src/libro.js`, `src/encuaderna.js` | El libro y su maquetación |
 | `src/sonido.js` | El ambiente y las notas |
 | `src/horizonte.js`, `src/mapa.js`, `src/carta.js` | Lo que se dibuja: horizontes, mapa y carta |
-| `src/vista.js` | El cielo en pantalla |
+| `src/orbes.js` | Los planetas, las lunas y los soles, pintados punto a punto |
+| `src/vista.js` | El cielo en pantalla, con sus dos visiones |
 | `src/app.js`, `src/hojas.js` | Los controles de la página |
 | `src/taller.js` | El panel de ajustes y los mundos guardados |
+| `src/planetario.js` | La hoja del sistema solar |
 | `src/eterna.js` | La noche eterna: sus mandos y la pantalla encendida |
 
 Las pruebas necesitan Node 22 o posterior:
 
 ```sh
-node --test pruebas/cielo.test.js pruebas/mundo.test.js pruebas/ajustes.test.js
+node --test pruebas/cielo.test.js pruebas/mundo.test.js pruebas/ajustes.test.js pruebas/sistema.test.js
 ```
 
-Comprueban, entre otras cosas, que cada leyenda pasa de verdad en su cielo, que cada eclipse anunciado se ve esa noche desde ese pueblo y que a todos los pueblos se puede llegar. También que todo eso sigue siendo verdad con ajustes puestos al azar.
+Comprueban, entre otras cosas, que cada leyenda pasa de verdad en su cielo, que cada eclipse anunciado se ve esa noche desde ese pueblo, que a todos los pueblos se puede llegar y que los soles no se tocan. También que todo eso sigue siendo verdad con ajustes puestos al azar.
 
 **Añadir una leyenda** es añadir una línea en `src/leyendas.js`: el hecho que explica, qué clase de figura la protagoniza y el texto. Cambia algunas leyendas, pero no mueve ninguna estrella.
 

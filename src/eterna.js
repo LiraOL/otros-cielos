@@ -11,9 +11,10 @@
     ["vuelta", "El cielo da una vuelta cada", [[1200, "20 minutos"], [3600, "hora"], [10800, "3 horas"], [86400, "24 horas, como de verdad"]]],
     ["donde", "Se proyecta en", [["pared", "la pared"], ["techo", "el techo"]]],
     ["brillo", "Brillo", [[1, "entero"], [0.55, "medio"], [0.25, "poco"]]],
-    ["dibujos", "Constelaciones", [["una", "de una en una"], ["todas", "todas"], ["ninguna", "ninguna"]]]
+    ["dibujos", "Constelaciones", [["una", "de una en una"], ["todas", "todas"], ["ninguna", "ninguna"]]],
+    ["vision", "Visión", [["realista", "realista"], ["completa", "completa, sin aire"]]]
   ];
-  const quiere = { vuelta: 3600, donde: "pared", brillo: 1, dibujos: "una" };
+  const quiere = { vuelta: 3600, donde: "pared", brillo: 1, dibujos: "una", vision: "realista" };
   try { const g = JSON.parse(localStorage.getItem(CAJON) ?? "{}"); for (const [k, , valores] of OPCIONES) if (valores.some(([v]) => v === g?.[k])) quiere[k] = g[k]; } catch { /* se queda lo de siempre */ }
 
   const botones = [];
@@ -36,7 +37,7 @@
     $("eterna-sonido").setAttribute("aria-pressed", String(sonido.vivo)); $("sonido").setAttribute("aria-pressed", String(sonido.vivo));
   }
   function aplica() {
-    vista.eterniza({ vuelta: quiere.vuelta, techo: quiere.donde === "techo", dibujos: quiere.dibujos });
+    vista.eterniza({ vuelta: quiere.vuelta, techo: quiere.donde === "techo", dibujos: quiere.dibujos, completa: quiere.vision === "completa" });
     velo.style.transitionDuration = "1.8s"; velo.style.opacity = 1 - quiere.brillo;
   }
   $("eterna-sonido").hidden = !sonido.puede;
