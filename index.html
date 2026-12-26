@@ -12,6 +12,7 @@
 <body>
 
 <canvas id="cielo" tabindex="0" role="img" aria-label="Cielo nocturno. Se mueve con las flechas; las constelaciones también están en Leyendas."></canvas>
+<div id="velo"></div>
 
 <header>
   <label for="nombre">El cielo de</label>
@@ -70,10 +71,17 @@
   <div><button type="button" id="calla">Pausa</button><button type="button" id="sigue">Siguiente</button><button type="button" id="acaba">Acabar</button></div>
 </section>
 
+<section id="eterna" aria-label="Noche eterna" hidden>
+  <div id="opciones"></div>
+  <p class="nota ojo" role="status" hidden>Este navegador no puede mantener la pantalla encendida. Quita el apagado automático y el salvapantallas en los ajustes del aparato.</p>
+  <div class="botones"><button type="button" id="eterna-sonido" aria-pressed="false">Sonido de fondo</button><button type="button" id="acaba-eterna" class="fuerte">Salir</button></div>
+</section>
+
 <footer>
   <div id="mandos">
     <button type="button" id="corre" aria-pressed="false"><span class="ancho">Dejar pasar</span><span class="estrecho">Pasar</span> la noche</button>
-    <button type="button" id="cuenta">Contar la noche</button>
+    <button type="button" id="cuenta"><span class="ancho">Contar la noche</span><span class="estrecho">Contarla</span></button>
+    <button type="button" id="abre-eterna"><span class="ancho">Noche eterna</span><span class="estrecho">Eterna</span></button>
     <button type="button" id="sonido" aria-pressed="false">Sonido</button>
     <button type="button" id="dibujos" aria-pressed="true">Dibujos</button>
   </div>
@@ -152,5 +160,6 @@
 <script src="src/app.js"></script>
 <script src="src/taller.js"></script>
 <script src="src/hojas.js"></script>
+<script src="src/eterna.js"></script>
 </body>
 </html>

@@ -62,6 +62,21 @@ Los eclipses, las lluvias de estrellas, los cruces de planetas y las vueltas del
 
 **Sonido** pone el viento, el mar o los grillos del sitio. Cada estrella tiene su nota, según lo alta que esté, y cada figura, su melodía. Todo se fabrica en el momento: no hay ninguna grabación.
 
+## Una noche eterna
+
+**Noche eterna** deja solo el cielo, a pantalla completa, girando despacio y sin parar. No amanece nunca. Está pensada para un proyector o una pantalla vieja, y para dormirse debajo.
+
+![El cielo proyectado en el techo, con una sola constelación dibujada](docs/noche-eterna.jpg)
+
+- **El cielo da una vuelta** cada 20 minutos, cada hora, cada 3 horas o cada 24, como el de verdad.
+- **En la pared o en el techo.** En el techo no hay horizonte: se mira justo hacia arriba.
+- **Las constelaciones** salen de una en una, todas a la vez o ninguna.
+- **El brillo** se puede bajar, y el sonido se queda solo con el viento, el mar o los grillos.
+
+Es el cielo de ese mundo, que sigue su curso: las lunas crecen y menguan, los planetas se mueven y el cometa vuelve cuando le toca. Al salir, la fecha es la que habías dejado.
+
+La página pide que la pantalla no se apague. Si el navegador no lo permite, avisa, y entonces hay que quitar el apagado automático en el aparato. Los mandos se esconden solos y vuelven al mover el ratón, tocar la pantalla o pulsar una tecla. Se sale con Escape.
+
 ## Un libro
 
 Cada mundo tiene escrito un libro de viaje, *El forro del abrigo*. Alguien hereda un abrigo con una constelación cosida por dentro que en su pueblo no conoce nadie, y sale a buscar de quién es.
@@ -130,6 +145,7 @@ JavaScript sin dependencias ni compilación.
 | `src/vista.js` | El cielo en pantalla |
 | `src/app.js`, `src/hojas.js` | Los controles de la página |
 | `src/taller.js` | El panel de ajustes y los mundos guardados |
+| `src/eterna.js` | La noche eterna: sus mandos y la pantalla encendida |
 
 Las pruebas necesitan Node 22 o posterior:
 

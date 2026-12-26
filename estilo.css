@@ -128,12 +128,22 @@ input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border-radius
 /* ---- La noche contada: todo lo demás se aparta ---- */
 
 body > :is(header, nav, footer) { transition: opacity .5s, visibility .5s; }
-.contando > :is(header, nav, footer) { opacity: 0; visibility: hidden; }
+:is(.contando, .eterna) > :is(header, nav, footer) { opacity: 0; visibility: hidden; }
 #cuento { position: fixed; inset: auto 0 0; padding: 60px var(--margen) calc(14px + env(safe-area-inset-bottom)); display: grid; justify-items: center; text-align: center; background: linear-gradient(transparent, color-mix(in srgb, var(--suelo) 88%, transparent) 45%); }
 #cuento .hora { font-variant-numeric: tabular-nums; opacity: .8; }
 #cuento .texto { font: 23px/1.42 var(--titulo); max-width: 33em; min-height: 4.3em; margin-top: 4px; text-wrap: balance; opacity: 0; transition: opacity .7s; }
 #cuento .texto.se-ve { opacity: 1; }
 #cuento div { display: flex; gap: 26px; }
+
+/* ---- La noche eterna: solo el cielo, y los mandos si alguien se mueve ---- */
+
+#velo { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
+#eterna { position: fixed; inset: auto 0 0; padding: 70px var(--margen) calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, color-mix(in srgb, var(--suelo) 90%, transparent) 60px); transition: opacity .8s; }
+#opciones { display: grid; gap: 0; }
+#opciones > div { display: flex; flex-wrap: wrap; gap: 0 22px; align-items: baseline; }
+#opciones span { width: 13em; opacity: .8; }
+.quieta, .quieta #cielo { cursor: none; }
+.quieta #eterna { opacity: 0; pointer-events: none; }
 
 /* ---- Las hojas ---- */
 
@@ -221,6 +231,7 @@ noscript p { position: fixed; inset: auto 0 40% 0; text-align: center; }
   .almanaque li { grid-template-columns: 1fr; } .almanaque li > :not(.cuando) { grid-column: 1; }
   .almanaque .cuando { opacity: .8; min-height: 28px; }
   #cuento .texto { font-size: 19px; min-height: 7em; }
+  #opciones { gap: 8px; } #opciones > div { gap: 0 18px; } #opciones span { width: 100%; font-size: 14px; } #opciones button { min-height: 36px; padding: 4px 0; }
   .panel { padding: 20px 46px 48px 20px; }
   .panel > .cierra { margin-right: -42px; }
   #ajustes fieldset { padding-left: 12px; }

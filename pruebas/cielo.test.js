@@ -82,3 +82,26 @@ test("un nombre con etiquetas no se cuela en la carta", () => {
 test("el nombre deja adivinar el lugar", () => {
   for (const [nombre, pueblo] of [["Puerto Ciego", "mar"], ["Valdehielo", "hielo"], ["Bosquemudo", "bosque"], ["Montelargo", "montaña"], ["Valdearena", "desierto"], ["Campolobo", "llano"]]) assert.equal(OC.pueblo(OC.normaliza(nombre)), pueblo);
 });
+
+test("la noche eterna no da saltos, no amanece y es el cielo de verdad", () => {
+  const { G } = A;
+  for (const nombre of ["Vadohondo", "Toril", "Isla Negra"]) {
+    const cielo = OC.genera(nombre), N = cielo.noches;
+    const mira = dias => {
+      const m = A.sinAlba(dias, N), mh = A.aHorizonte(A.tiempoSideral(m.año, m.hora, cielo.desde) + m.giro, cielo.latitud), t = m.ciclo + m.año;
+      return { m, luces: [...cielo.estrellas.slice(0, 12).map(e => e.v), ...cielo.lunas.map(l => OC.luna(cielo, l, t, m.hora).v), ...cielo.errantes.map(e => OC.errante(e, t).v)].map(v => A.unidad(A.aplica(mh, v))) };
+    };
+    // Un minuto de cielo son como mucho 0,25 grados, también al cambiar de día y de año.
+    for (const dias of [0.5, 1, 27.25, N - 0.5, N, 3 * N, 500 * N]) {
+      const a = mira(dias - 1 / 2880), b = mira(dias + 1 / 2880);
+      a.luces.forEach((v, i) => assert.ok(A.angulo(v, b.luces[i]) < 0.27 * G, `${nombre}, día ${dias}: un salto de ${A.angulo(v, b.luces[i]) / G} grados`));
+      assert.equal(b.m.hora, 24);
+    }
+    // A una hora de la noche, todo está donde lo pone la página.
+    for (const [noche, hora] of [[10, 20], [100, 24], [200, 28]]) {
+      const { luces } = mira(noche + (hora - 24) / 24), año = noche / N, mh = A.aHorizonte(A.tiempoSideral(año, hora, cielo.desde), cielo.latitud);
+      const suyas = [...cielo.estrellas.slice(0, 12).map(e => e.v), ...cielo.lunas.map(l => OC.luna(cielo, l, año, hora).v), ...cielo.errantes.map(e => OC.errante(e, año + (hora - 24) / 24 / N).v)].map(v => A.unidad(A.aplica(mh, v)));
+      suyas.forEach((v, i) => assert.ok(A.angulo(v, luces[i]) < 0.6 * G, `${nombre}, noche ${noche}: ${A.angulo(v, luces[i]) / G} grados`));
+    }
+  }
+});

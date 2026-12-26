@@ -47,6 +47,12 @@
   /** Al revés: qué noche del año hace falta para tener ese tiempo sideral a esa hora. */
   A.nochePara = (ts, hora, desde = 0) => { const n = ((ts - Math.PI - TAU * (hora - 24) / 24) / TAU % 1 + 1) % 1; return desde ? (n + 1 - desde) % 1 : n; };
 
+  /**
+   * La noche eterna: pasan los días y no amanece. Recibe los días que van, con decimales, y dice
+   * en qué momento está el cielo. La luz se queda en medianoche y el giro va aparte.
+   */
+  A.sinAlba = (dias, noches) => { const t = dias / noches, ciclo = Math.floor(t); return { ciclo, año: t - ciclo, hora: 24, giro: TAU * (dias - Math.floor(dias)) }; };
+
   /** Matriz de ecuatoriales a [este, norte, arriba]. */
   A.aHorizonte = (ts, lat) => {
     const c = Math.cos(ts), s = Math.sin(ts), sf = Math.sin(lat), cf = Math.cos(lat);

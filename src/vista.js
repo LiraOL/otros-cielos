@@ -36,7 +36,7 @@
       this.az = Math.PI; this.alt = 30 * G; this.fov = 70 * G;
       this.ciclo = 0; this.año = 0.55; this.hora = 23; this.lat = 45 * G; this.elegida = null; this.encima = null; this.dibujos = true;
       this.calma = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.paso = { t: 1 }; this.trazo = 1; this.sucio = true;
+      this.paso = { t: 1 }; this.trazo = 1; this.sucio = true; this.eterna = null; this.giro = 0;
       this.grano = grano(); this.nube = lienzo(2);
       this.halos = OC.COLORES.map(c => destello(c, true)); this.mancha = destello("#ffffff", false); this.brasa = destello("#ffb45e", true); this.luces = new Map(); this.fugaces = []; this.sonando = [];
       this.titila = Float32Array.from({ length: OC.ESTRELLAS }, () => Math.random() * TAU);
@@ -78,7 +78,7 @@
 
     /* Dónde está cada cosa ahora */
     prepara() {
-      this.ts = A.tiempoSideral(this.año, this.hora, this.cielo.desde);
+      this.ts = A.tiempoSideral(this.año, this.hora, this.cielo.desde) + this.giro;
       this.mh = A.aHorizonte(this.ts, this.lat);
       this.mm = A.mirada(this.az, this.alt);
       this.m = A.porMatriz(this.mm, this.mh);
@@ -87,7 +87,7 @@
     estrella(v) { return this.aPantalla(A.aplica(this.m, v)); }
     punto(az, alt) { return this.aPantalla(A.aplica(this.mm, [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)])); }
     suelo(az) { const h = this.tierra.capas.at(-1).h, i = Math.round(az / TAU * PASOS) % PASOS; return Math.max(0, h[i]); }
-    horizontales(v, año = this.año, hora = this.hora) { const h = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora, this.cielo.desde), this.cielo.latitud), v); return { az: A.acimut(h), alt: A.altura(h) }; }
+    horizontales(v, año = this.año, hora = this.hora) { const h = A.aplica(A.aHorizonte(A.tiempoSideral(año, hora, this.cielo.desde) + this.giro, this.cielo.latitud), v); return { az: A.acimut(h), alt: A.altura(h) }; }
 
     /* ---- Moverse ---- */
 
@@ -96,15 +96,61 @@
       if (a.ciclo != null) { this.ciclo = a.ciclo; delete a.ciclo; }
       const de = { az: this.az, alt: this.alt, fov: this.fov, año: this.año, hora: this.hora }, fin = { ...de, ...a };
       fin.az = de.az + A.giro(fin.az - de.az);
-      fin.alt = tope(fin.alt, 12 * G, 80 * G);
+      fin.alt = this.#altura(fin.alt);
       // Por el lado más corto del año: del invierno a la primavera no se pasa por el verano.
       fin.año = de.año + (((fin.año - de.año + 0.5) % 1 + 1) % 1 - 0.5);
       if (this.calma) ms = 0;
       this.viaje = { de, fin, ms, t0: null };
       this.sucio = true;
     }
-    mira(az, alt) { this.viaje = null; this.az = (az + TAU) % TAU; this.alt = tope(alt, 12 * G, 80 * G); this.sucio = true; }
+    mira(az, alt) { this.viaje = null; this.az = (az + TAU) % TAU; this.alt = this.#altura(alt); this.sucio = true; }
+    /** Ni el suelo ni la coronilla. Proyectado en el techo, en cambio, siempre se mira justo hacia arriba. */
+    #altura(alt) { return this.eterna?.techo ? 90 * G : tope(alt, 12 * G, 80 * G); }
     acerca(k) { this.viaje = null; this.fov = tope(this.fov * k, 26 * G, 118 * G); this.sucio = true; }
+
+    /* ---- La noche eterna ---- */
+
+    /**
+     * El tiempo sigue y no amanece: el cielo da una vuelta entera cada `vuelta` segundos, sin final.
+     * Con `techo` se mira hacia arriba, sin horizonte. `dibujos`: todas, una (de una en una) o ninguna.
+     */
+    eterniza({ vuelta, techo, dibujos }) {
+      const N = this.cielo.noches;
+      if (!this.eterna) {
+        this.antes = { ciclo: this.ciclo, año: this.año, hora: this.hora, az: this.az, alt: this.alt, fov: this.fov, dibujos: this.dibujos };
+        this.dias = this.ciclo * N + Math.round(this.año * N) + (this.hora - 24) / 24;
+        this.elegida = this.encima = this.viaje = this.vez = null; this.corre = false; this.vistas = [];
+      }
+      const eraTecho = !!this.eterna?.techo;
+      this.eterna = { vuelta, techo, dibujos }; this.dibujos = dibujos !== "ninguna";
+      if (techo && !eraTecho) this.fov = Math.max(this.fov, 84 * G);
+      if (!techo && eraTecho) { this.alt = this.antes.alt; this.fov = this.antes.fov; }
+      // Sin botones encima de la tierra sobra tierra: se mira algo más arriba.
+      this.alt = this.#altura(Math.max(this.alt, this.altPara(0.9))); this.sucio = true;
+    }
+    /** Se vuelve al momento y a la mirada de antes. */
+    amanece() { if (!this.eterna) return; this.eterna = null; this.giro = 0; this.viaje = null; Object.assign(this, this.antes); this.sucio = true; }
+    /** Si se escriben los nombres de lunas y errantes. */
+    get rotula() { return !this.eterna || this.eterna.dibujos === "todas"; }
+
+    /** De una en una: una figura se traza, se queda un rato y se borra. Luego, otra. */
+    #turno(s) {
+      const TRAZA = 6, BORRA = 30, FIN = 36, OTRA = 50;
+      if (!this.vez || s > this.vez.s + OTRA) {
+        // Vale la que tenga casi todas sus estrellas a la vista y sitio para el nombre.
+        const { W, H } = this, cabe = f => {
+          const q = f.estrellas.map(e => this.estrella(e.v)), xs = q.map(a => a[0]), px = (Math.min(...xs) + Math.max(...xs)) / 2, py = Math.max(...q.map(a => a[1]));
+          return q.every(a => a[2] > 0) && px > W * 0.07 && px < W * 0.93 && py < H * 0.94 && this.horizontales(f.centro).alt > 6 * G
+            && q.filter((a, i) => a[0] > 0 && a[0] < W && a[1] > 0 && this.horizontales(f.estrellas[i].v).alt > 2 * G).length >= 0.75 * q.length;
+        };
+        const dentro = this.cielo.figuras.filter(f => !this.vistas.includes(f.i) && cabe(f)), f = dentro[Math.floor(Math.random() * dentro.length)];
+        // Si no cabe ninguna, se vuelve a mirar dentro de un rato.
+        this.vez = f ? { s, i: f.i } : { s: s - OTRA + 8, i: null };
+        if (f) this.vistas = [...this.vistas, f.i].slice(-4); else this.vistas = [];
+      }
+      const u = s - this.vez.s;
+      return { i: u < FIN ? this.vez.i : null, trazo: tope(u / TRAZA, 0, 1), luz: tope((FIN - u) / (FIN - BORRA), 0, 1) };
+    }
 
     /** Hacia dónde y cuándo mirar para llevarse la mejor impresión de este cielo. */
     mejorVista() {
@@ -200,7 +246,7 @@
     }
     /** La figura que hay bajo un punto: cuenta la distancia a sus líneas. */
     #cual(p, cerca) {
-      if (!this.dibujos || this.paso.t < 1) return null;
+      if (!this.dibujos || this.eterna || this.paso.t < 1) return null;
       this.prepara();
       let mejor = null, d = cerca;
       for (const f of this.cielo.figuras) {
@@ -244,14 +290,15 @@
         if (this.hora >= 29) { this.hora = 29; this.corre = false; }
         this.avisa.tiempo(); mueve = true;
       }
-      // En reposo solo titilan las estrellas, y con menos fotogramas basta.
-      if (!mueve && (this.calma || ahora - (this.pintado ?? 0) < 45)) { this.ultimo = ahora; return; }
+      if (this.eterna) { this.dias += Math.min(1, (ahora - (this.ultimo ?? ahora)) / 1000) / this.eterna.vuelta; Object.assign(this, A.sinAlba(this.dias, this.cielo.noches)); }
+      // En reposo solo titilan las estrellas, y con menos fotogramas basta. A la noche eterna, que va despacio, también.
+      if (!mueve && ((this.calma && !this.eterna) || ahora - (this.pintado ?? 0) < 45)) { this.ultimo = ahora; return; }
       this.ultimo = ahora; this.pintado = ahora; this.sucio = false;
       this.pinta(ahora / 1000);
     }
 
     pinta(s) {
-      const { x, W, H } = this, p = this.#paleta();
+      const { x, W, H } = this, p = this.#paleta(), lento = this.eterna ? 0.45 : 1;       // para dormir, todo parpadea más despacio
       this.prepara();
       x.setTransform(this.d, 0, 0, this.d, 0, 0);
       x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
@@ -259,14 +306,14 @@
       this.#franja(p, s);
       x.fillStyle = this.dibujoGrano ??= x.createPattern(this.grano, "repeat");
       x.fillRect(0, 0, W, H);
-      this.#estrellas(s);
-      if (this.dibujos) this.#figuras(p);
+      this.#estrellas(s * lento);
+      if (this.dibujos) this.#figuras(p, s);
       this.#cometa(p);
       this.#errantes(p);
       this.#lunas(p);
       if (this.sonando.length) this.#sonando(p);
       this.#fugaz(s);
-      this.#tierra(p, s);
+      if (!this.eterna?.techo) this.#tierra(p, s * lento);
     }
 
     /** Los colores de ahora: mientras se pasa de un cielo a otro, los de en medio. */
@@ -279,7 +326,7 @@
 
     #fondo(p) {
       const { x, W, H } = this, y = alt => H / 2 - 2 * Math.tan((alt * G - this.alt) / 2) * this.escala, y0 = y(0), y90 = y(90);
-      const g = x.createLinearGradient(0, y90, 0, y0), en = alt => (y(alt) - y90) / (y0 - y90);
+      const techo = this.eterna?.techo, g = techo ? x.createRadialGradient(W / 2, y90, 0, W / 2, y90, y0 - y90) : x.createLinearGradient(0, y90, 0, y0), en = alt => (y(alt) - y90) / (y0 - y90);
       g.addColorStop(0, p.alto); g.addColorStop(en(48), p.alto); g.addColorStop(en(17), p.medio); g.addColorStop(en(1.5), p.bajo); g.addColorStop(1, p.bajo);
       x.fillStyle = g; x.fillRect(0, 0, W, H);
       // Lo que queda de sol, por el oeste al empezar la noche y por el este al acabar.
@@ -361,18 +408,19 @@
       x.globalAlpha = 1;
     }
 
-    #figuras(p) {
-      const { x, W, H } = this, sel = this.elegida, otra = sel != null ? this.cielo.figuras[sel].otra : null;
-      const ver = this.paso.t < 1 ? 0 : this.trazo;
+    #figuras(p, s) {
+      const { x, W, H } = this, turno = this.eterna?.dibujos === "una" ? this.#turno(s) : null, sel = this.elegida, otra = sel != null ? this.cielo.figuras[sel].otra : null;
+      const ver = this.paso.t < 1 ? 0 : turno ? turno.trazo : this.trazo;
       if (!ver) return;
       this.rotulos = [];
       x.lineCap = "round"; x.textAlign = "center"; x.textBaseline = "top";
       for (const f of this.cielo.figuras) {
+        if (turno && turno.i !== f.i) continue;
         const q = f.estrellas.map(e => this.estrella(e.v));
         if (q.every(([a, b, z]) => z < 0 || a < 0 || b < 0 || a > W || b > H)) continue;
         const clara = f.i === sel, segunda = f.i === otra, sobre = f.i === this.encima;
         x.strokeStyle = clara ? p.acento : p.tinta;
-        x.globalAlpha = ver * (clara ? 0.95 : segunda ? 0.7 : sobre ? 0.75 : sel != null ? 0.16 : 0.3);
+        x.globalAlpha = turno ? 0.5 * turno.luz : ver * (clara ? 0.95 : segunda ? 0.7 : sobre ? 0.75 : sel != null ? 0.16 : 0.3);
         x.lineWidth = clara ? 1.6 : 1.1;
         x.beginPath();
         f.aristas.forEach(([a, b], n) => {
@@ -386,7 +434,7 @@
         x.stroke();
         const xs = q.map(a => a[0]), px = (Math.min(...xs) + Math.max(...xs)) / 2, py = Math.max(...q.map(a => a[1])) + 9;
         if (this.horizontales(f.centro).alt < 0 || (!clara && this.tapado?.(px, py))) continue;
-        x.globalAlpha = ver * (clara ? 1 : segunda || sobre ? 0.95 : sel != null ? 0.32 : 0.6);
+        x.globalAlpha = turno ? 0.75 * turno.luz * ver ** 3 : ver * (clara ? 1 : segunda || sobre ? 0.95 : sel != null ? 0.32 : 0.6);
         x.fillStyle = clara ? p.acento : p.tinta;
         x.font = `italic ${clara ? 19 : 15}px ${OC.LETRA}`;
         x.fillText(f.nombre.nombre, px, py);
@@ -436,6 +484,7 @@
           x.globalAlpha = 1; x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r);
         }
         x.restore();
+        if (!this.rotula) continue;
         x.font = `italic 14px ${OC.LETRA}`; x.textAlign = "center"; x.textBaseline = "top"; x.fillStyle = p.tinta; x.globalAlpha = 0.7;
         x.fillText(l.nombre, c[0], c[1] + r + 7); x.globalAlpha = 1;
       }
@@ -451,7 +500,7 @@
         const r = tope(4.6 - 0.62 * q.m, 2.6, 6.4) * tope(Math.sqrt(this.escala / 800), 0.85, 1.4), t = r * 5.2;
         x.globalAlpha = this.#aire(alt);
         x.drawImage(this.luces.get(e.tono) ?? this.luces.set(e.tono, destello(e.tono, true)).get(e.tono), c[0] - t, c[1] - t, 2 * t, 2 * t);
-        if (!this.dibujos || this.tapado?.(c[0], c[1])) continue;
+        if (!this.dibujos || !this.rotula || this.tapado?.(c[0], c[1])) continue;
         x.font = `italic 14px ${OC.LETRA}`; x.fillStyle = p.tinta; x.globalAlpha = 0.7; x.fillText(e.nombre, c[0], c[1] + r + 6);
       }
       x.globalAlpha = 1;
@@ -492,7 +541,7 @@
       const r = 12 + 16 * luz;
       x.globalAlpha = luz; x.drawImage(this.mancha, c[0] - r, c[1] - r, 2 * r, 2 * r); x.drawImage(this.halos[3], c[0] - r * 0.8, c[1] - r * 0.8, 1.6 * r, 1.6 * r);
       x.globalCompositeOperation = "source-over"; x.globalAlpha = 0.75;
-      if (this.dibujos && !this.tapado?.(c[0], c[1])) { x.font = `italic 14px ${OC.LETRA}`; x.textAlign = "center"; x.textBaseline = "top"; x.fillStyle = p.tinta; x.fillText(this.cielo.cometa.nombre, c[0], c[1] + 14); }
+      if (this.dibujos && this.rotula && !this.tapado?.(c[0], c[1])) { x.font = `italic 14px ${OC.LETRA}`; x.textAlign = "center"; x.textBaseline = "top"; x.fillStyle = p.tinta; x.fillText(this.cielo.cometa.nombre, c[0], c[1] + 14); }
       x.globalAlpha = 1;
     }
 

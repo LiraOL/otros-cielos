@@ -73,7 +73,7 @@
   OC.notaDe = (escala, alt) => { const g = Math.max(0, Math.min(14, Math.floor(alt / (Math.PI / 2) * 15))); return escala.raiz * 2 ** (Math.floor(g / 5) + 1 + escala.notas[g % 5] / 12); };
 
   OC.Sonido = class {
-    constructor(vista) { this.vista = vista; this.vivo = false; this.turno = 0; }
+    constructor(vista) { this.vista = vista; this.vivo = false; this.turno = 0; this.quedo = false; }     // quedo: solo el ambiente, para dormir
 
     get puede() { return "AudioContext" in window; }
     async enciende() {
@@ -150,7 +150,7 @@
 
     #late() {
       const t = this.ctx.currentTime, v = this.vista;
-      if (!v.cielo || document.hidden) return;
+      if (!v.cielo || document.hidden || this.quedo) return;
       if (t > this.proxima) {
         const listas = v.cielo.estrellas.slice(0, 260).filter(e => { const q = v.estrella(e.v); return q[2] > 0 && q[0] > 0 && q[0] < v.W && q[1] > 0 && q[1] < v.H && v.horizontales(e.v).alt > 3 * G; });
         if (listas.length) {
