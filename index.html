@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Otros cielos</title>
+<meta name="description" content="Escribe el nombre de un lugar, real o inventado, y mira su cielo.">
+<meta name="theme-color" content="#050914">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1830'/%3E%3Cpath d='M6 23 13 10l8 5 5-8' fill='none' stroke='%23dde6f3' stroke-opacity='.6'/%3E%3Cg fill='%23f4c877'%3E%3Ccircle cx='6' cy='23' r='2'/%3E%3Ccircle cx='13' cy='10' r='3'/%3E%3Ccircle cx='21' cy='15' r='1.7'/%3E%3Ccircle cx='26' cy='7' r='2.2'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+<canvas id="cielo" tabindex="0" role="img" aria-label="Cielo nocturno. Se mueve con las flechas; las constelaciones también están en Leyendas."></canvas>
+
+<header>
+  <label for="nombre">El cielo de</label>
+  <input id="nombre" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+  <p id="resumen" aria-live="polite"></p>
+</header>
+
+<nav aria-label="Ver">
+  <button type="button" id="otro">Otro sitio</button>
+  <button type="button" id="abre-cuaderno" aria-expanded="false" aria-controls="cuaderno">Leyendas</button>
+  <button type="button" id="abre-carta">Carta</button>
+  <button type="button" id="dibujos" aria-pressed="true">Dibujos</button>
+</nav>
+
+<aside id="ficha" aria-live="polite" hidden>
+  <button type="button" class="cierra" aria-label="Cerrar">×</button>
+  <h2></h2>
+  <p class="leyenda"></p>
+  <p class="aviso"></p>
+  <p class="explica"></p>
+  <div class="pasa"><button type="button" id="antes">Anterior</button><button type="button" id="despues">Siguiente</button></div>
+</aside>
+
+<section id="cuaderno" aria-label="Leyendas" hidden>
+  <button type="button" class="cierra" aria-label="Cerrar">×</button>
+  <h2>Leyendas</h2>
+  <p id="franja"></p>
+  <ol></ol>
+</section>
+
+<footer>
+  <button type="button" id="corre" aria-pressed="false">Dejar pasar la noche</button>
+  <label class="tiempo"><span>Hora <output id="dice-hora"></output></span>
+    <input id="hora" type="range" min="19" max="29" step="0.0834"></label>
+  <label class="tiempo"><span><output id="dice-noche"></output></span>
+    <input id="noche" type="range" min="0" step="1"></label>
+</footer>
+
+<dialog id="hoja" aria-label="Carta estelar">
+  <div id="papel"></div>
+  <div class="acciones">
+    <button type="button" id="tono" aria-pressed="false">Fondo oscuro</button>
+    <button type="button" id="baja-png">Descargar imagen</button>
+    <button type="button" id="baja-svg">Descargar SVG</button>
+    <button type="button" id="imprime">Imprimir con las leyendas</button>
+    <button type="button" id="cierra-carta">Cerrar</button>
+  </div>
+</dialog>
+
+<div id="imprenta" aria-hidden="true"></div>
+<noscript><p>Para dibujar el cielo hace falta JavaScript.</p></noscript>
+
+<script src="src/azar.js"></script>
+<script src="src/astro.js"></script>
+<script src="src/lengua.js"></script>
+<script src="src/formas.js"></script>
+<script src="src/leyendas.js"></script>
+<script src="src/cielo.js"></script>
+<script src="src/vista.js"></script>
+<script src="src/carta.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
